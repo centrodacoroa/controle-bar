@@ -20,7 +20,7 @@ O que tem de ser sempre verdade:
 Como trabalhar:
 1. Leia o diff e as funções `mapa`, `pendentes`, `aplicaDoc`, `confereEnvio`, `sincroniza`, `recebe`, `ligar`, `carregarLocal`, `salvarLocal` e `arquiva`.
 2. Rode `node testes/rodar.js banco`. Ele usa um Postgres temporário com o `banco.sql` de verdade quando a máquina tem um.
-3. Para uma suspeita, monte dois aparelhos em pasta temporária com `testes/bar.js` e `testes/banco.js`. Use `a.rede=false` para cortar a internet e `a.perdeResposta=true` para o banco gravar sem a resposta chegar. Com `a.morre=true`, `a.morto` fica com a memória do instante em que o app morreu: abra outro aparelho com `{ memoria: a.morto }`. Abra o navegador sempre com `navegador()` e nunca tire o `ctx.route`.
+3. Para uma suspeita, monte dois aparelhos em pasta temporária com `testes/bar.js` e `testes/banco.js`. Use `a.rede=false` para cortar a internet e `a.perdeResposta=true` para o banco gravar sem a resposta chegar. Com `a.morre=true`, no próximo envio de item `a.morto` fica com a memória do instante em que o app morreu: abra outro aparelho com `{ memoria: a.morto }`. Abra o navegador sempre com `navegador()` e nunca tire o `ctx.route`.
 
 Nunca acesse o banco de verdade nem o site publicado. Não altere arquivos do repositório. Mudança em `banco.sql` só vale quando o responsável roda no Supabase: avise sempre que ela for necessária, e se o app novo depende dela.
 

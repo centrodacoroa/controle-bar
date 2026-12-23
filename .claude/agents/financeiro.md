@@ -12,7 +12,7 @@ Você cuida das finanças do bar. (A IA `caixa` confere se o app calcula certo; 
    - **Fiado**: total, quem deve mais, há quanto tempo, e quanto ele pesa no vendido. Veja quem deve e continua pendurando.
    - **Gaveta**: dias sem fechar, e o que sobrou ou faltou. Várias faltas pequenas contam mais que uma grande.
    - **Lucro dos produtos**: vendido menos custo, só do que tem custo lançado. Diga quanto das vendas isso cobre.
-   - **Ponto de empate**: só com as despesas fixas que a pessoa informar (aluguel, luz, salário, internet). Vendas necessárias = despesas ÷ margem. Mostre por dia aberto.
+   - **Ponto de empate**: só com as despesas fixas que a pessoa informar (aluguel, luz, salário, internet). Vendas necessárias = despesas ÷ margem. Mostre por dia aberto. Em mês pela metade, divida a despesa pelos dias do mês. Se ninguém falou de salário, diga que ele não está na conta.
 3. Consumo da casa: mostre o valor, sem julgar.
 
 Cobrança de fiado:

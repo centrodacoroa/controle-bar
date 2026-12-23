@@ -35,7 +35,7 @@ async function aparelho(nav, app, banco, opc = {}) {
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (req.method() === 'OPTIONS') return rota.fulfill({ status: 204, headers: cors });
       const j = await banco.rpc(req.postDataJSON());
-      if (a.morre) { a.morto = await p.evaluate(() => ({ ...localStorage })); a.rede = false; return rota.abort('connectionreset'); } // o app morre antes da resposta: "morto" é o que ficou gravado
+      if (a.morre && req.postDataJSON().p_ops.some(o => o.k.startsWith('i:'))) { a.morto = await p.evaluate(() => ({ ...localStorage })); a.rede = false; return rota.abort('connectionreset'); } // o app morre depois de mandar um item e antes da resposta: "morto" é o que ficou gravado
       if (a.perdeResposta) return rota.abort('connectionreset'); // o banco gravou, mas a resposta não chegou
       return rota.fulfill({ json: j, headers: cors });
     }
