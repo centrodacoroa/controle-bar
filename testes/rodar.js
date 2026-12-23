@@ -35,6 +35,7 @@ const saida = path.join(__dirname, 'saida');
       }
       ok++; console.log(`✓ [${t.grupo}] ${t.nome}`);
     } catch (e) { falhas.push(t.nome); console.log(`✗ [${t.grupo}] ${t.nome}\n    ${String(e.message).split('\n').slice(0, 12).join('\n    ')}`); }
+    for (const a of abertos) a.fim = true;
     for (const a of abertos) await a.ctx.close().catch(() => {});
     if (banco) { bancos.delete(banco); await banco.fecha(); }
   };
