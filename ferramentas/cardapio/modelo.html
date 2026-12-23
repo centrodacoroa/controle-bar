@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cardápio do Centro</title>
+<meta name="claude:search" content="Cardápio de bar em português, com foto, nome e preço de cada bebida, salgado, porção e doce, separados por categoria. O cliente abre pelo QR code da mesa e toca na categoria para ir direto a ela. Verde-escuro e dourado, com um campo de futebol no topo. Menu, lista de preços.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16402A">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+/* as fotos dos produtos têm fundo branco: a página fica branca nos dois temas */
+:root{color-scheme:only light;--verde:#16402A;--ouro:#F8B71B;--selo:#CF3B26}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:#fff;color:var(--verde);font:500 18px/1.3 'Barlow Condensed','Arial Narrow',sans-serif}
+h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-transform:uppercase}
+header{background:var(--verde);color:#fff;text-align:center;overflow:hidden;padding:28px 16px 30px}
+/* círculo central do campo, com o escudo no lugar da bola */
+.campo{position:relative;width:196px;height:196px;margin:0 auto 22px;border:5px solid var(--ouro);border-radius:50%;background:#fff;display:grid;place-items:center}
+.campo::before,.campo::after{content:"";position:absolute;top:50%;width:100vw;height:5px;margin-top:-2.5px;background:var(--ouro)}
+.campo::before{right:100%}.campo::after{left:100%}
+.campo img{width:148px;height:auto}
+h1{font-size:clamp(52px,16vw,84px)}
+nav{position:sticky;top:0;z-index:1;display:flex;gap:8px;overflow-x:auto;padding:8px 16px;background:var(--ouro);scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;display:flex;align-items:center;height:44px;padding:0 16px;border-radius:22px;background:var(--verde);color:#fff;font-weight:600;text-decoration:none}
+nav a:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+main{max-width:1100px;margin:auto;padding:0 16px 24px}
+section{padding-top:32px}
+h2{font-size:30px;padding-bottom:8px;border-bottom:4px solid var(--ouro)}
+ul{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:22px 12px}
+li{display:flex;flex-direction:column;text-align:center}
+li img,li i{width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+li i{display:grid;place-items:center;border:2px solid var(--ouro);border-radius:50%;font:400 44px Anton,Impact,sans-serif}
+li span{margin-top:6px;overflow-wrap:break-word}
+li b{margin-top:auto;padding-top:2px;font-size:23px;font-weight:700;white-space:nowrap}
+.promo ul{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.promo li{padding:18px 16px;border-radius:14px;background:var(--selo);color:#fff}
+.promo li span{margin:0;font-size:24px;font-weight:700}
+.promo li b{font-size:34px}
+.previa{margin:0;padding:10px 16px;background:var(--selo);color:#fff;text-align:center;font-weight:600}
+footer{background:var(--verde);color:#fff;text-align:center;padding:26px 16px 34px}
+footer p{margin:0 0 6px}
+@media(min-width:700px){ul{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}body{font-size:20px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+{{previa}}
+<header>
+<div class="campo"><img src="logo.png" width="178" height="124" alt="Centro da Coroa F.C."></div>
+<h1>Cardápio</h1>
+</header>
+<nav aria-label="Categorias">{{menu}}</nav>
+<main>
+{{secoes}}
+</main>
+<footer>
+<p>Bebida alcoólica só para maiores de 18 anos. Se beber, não dirija.</p>
+<p>Preços de {{data}}.</p>
+</footer>
+</body>
+</html>
