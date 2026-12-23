@@ -337,6 +337,7 @@ const dupla = async novo => { const a = await novo(); await a.precos(P); await a
 const mesa = async (a, b, nome) => { // conta aberta que os dois aparelhos já conhecem
   await a.precos(P); await a.sinc(); await a.abre(nome); await a.lanca('Original'); await a.toque('#bVolta'); await a.passa(500); await a.sinc(); await b.sinc();
 };
+const aoChegar = (a, seletor) => a.ve(seletor => { const real = rpc; rpc = async (...x) => { const j = await real(...x); if (aberta && j.docs.some(d => d.k[0] === 'i' && !d.d)) { rpc = real; $(seletor).onclick(); } return j; }; }, seletor); // toca no botão no instante em que chega um item do outro aparelho
 const entra = async a => { await a.toque('#folha .linha'); await a.passa(500); await a.fechar(); };
 const parte = async (a, v, forma) => { await a.toque('[data-x="parte"]'); await a.p.fill('#fV', v); await a.paga(forma); };
 caso('banco', 'cada aparelho recebe uma parte da mesma conta: as duas ficam no caixa', async ({ novo }) => {
@@ -365,6 +366,19 @@ caso('banco', 'conta que recebeu uma parte não some quando o outro tira os iten
   await a.toque('#folha .linha'); await a.passa(500); await a.toque('#sBody [data-m]'); await a.toque('#bVolta'); await a.sinc(); A.equal(await a.conta('Some'), undefined);
   b.rede = true; for (const x of [b, a, b, a]) await x.sinc(); for (const x of [a, b]) A.equal((await x.dia()).pix, 5);
 }, { ...online, desde: 30 });
+for (const [quem, quando] of [['a', 'quem reabriu estava sem internet'], ['b', 'o outro aparelho estava desligado']])
+  caso('banco', `conta reaberta e esvaziada some dos dois, sem deixar pagamento no caixa: ${quando}`, async ({ novo }) => {
+    const [a, b] = await dupla(novo); await mesa(a, b, 'Engano'); await entra(a); await a.paga('pix'); await a.sinc(); await b.sinc(); A.equal((await b.dia()).pix, 18);
+    const fora = quem === 'a' ? a : b; fora.rede = false;
+    await a.toque('#folha .linha.pago'); await a.passa(500); await a.toque('#bFechar'); if (quem === 'b') await a.sinc(); await a.toque('#sBody [data-m]'); if (quem === 'b') await a.sinc(); await a.toque('#bVolta'); if (quem === 'b') await a.sinc();
+    fora.rede = true; for (const x of [a, b, a, b]) await x.sinc(); const c = await novo(); await c.sinc();
+    for (const x of [a, b, c]) { A.equal(await x.conta('Engano'), undefined); A.equal((await x.dia()).rec, 0); }
+  }, { ...online, desde: 32 });
+caso('banco', 'conta paga aqui não some quando o outro, sem saber, tira os itens e sai', async ({ novo }) => {
+  const [a, b] = await dupla(novo); await mesa(a, b, 'Cruzou'); await a.toque('#folha .linha'); await a.passa(500); a.rede = false; await a.toque('#sBody [data-m]'); await a.toque('#bVolta');
+  await entra(b); await b.paga('pix'); await b.sinc(); a.rede = true; for (const x of [a, b, a, b]) await x.sinc();
+  for (const x of [a, b]) A.equal((await x.dia()).pix, 18);
+}, { ...online, desde: 32 });
 caso('banco', 'reabrir vale mais que o pagamento de antes', async ({ novo }) => {
   const [a, b] = await dupla(novo); await mesa(a, b, 'Reabre'); await entra(a); await a.paga('pix'); await a.sinc(); await b.sinc();
   await b.ve(() => { const real = Date.now; Date.now = () => real() - 120e3; }); // relógio do outro aparelho 2 minutos atrasado
@@ -378,16 +392,14 @@ caso('banco', 'com o valor sendo digitado, "Ficou devendo" não apaga o pagament
   for (const x of [a, b]) { A.equal((await x.conta('Digita')).status, 'paga'); A.equal((await x.dia()).din, 18); }
 }, { ...online, desde: 30 });
 caso('banco', 'item do outro aparelho não some se a conta foi apagada aqui no mesmo instante', async ({ novo }) => {
-  const [a, b] = await dupla(novo); await a.precos(P); await a.sinc(); await b.sinc(); await a.abre('Instante'); await a.sinc(); await b.sinc();
+  const [a, b] = await dupla(novo); await a.abre('Instante'); await a.sinc(); await b.sinc(); await aoChegar(a, '#bVolta'); // "Pronto" na conta ainda vazia
   await b.toque('#folha .linha'); await b.passa(500); await b.lanca('Original'); await b.sinc();
-  // a resposta com o item chega logo depois de "Pronto" na conta ainda vazia
-  await a.ve(async () => { while (rodando) await Promise.resolve(); const real = rpc; rpc = async (...x) => { const j = await real(...x); if (j.docs.some(d => d.k[0] === 'i') && aberta) $('#bVolta').onclick(); return j; }; await sincroniza(); rpc = real; });
-  await a.sinc(); await b.sinc(); A.equal((await a.conta('Instante')).total, 18); A.equal((await b.conta('Instante')).total, 18);
+  for (const x of [a, a, b]) await x.sinc(); A.equal((await a.conta('Instante')).total, 18); A.equal((await b.conta('Instante')).total, 18);
 }, { ...online, desde: 30 });
 caso('banco', 'item tirado enquanto chega novidade do outro aparelho some dos dois', async ({ novo }) => {
-  const [a, b] = await dupla(novo); await mesa(a, b, 'Tira'); await b.toque('#folha .linha'); await b.passa(500); await b.lanca('Coxinha'); await b.sinc(); await a.toque('#folha .linha'); await a.passa(500);
-  await a.ve(async () => { while (rodando) await Promise.resolve(); const real = rpc; rpc = async (...x) => { const j = await real(...x); if (j.docs.length && aberta.itens.length) { rpc = real; $('#sBody [data-m]').onclick(); } return j; }; await sincroniza(); rpc = real; });
-  for (const x of [a, b]) await x.sinc(); for (const x of [a, b]) A.deepEqual((await x.conta('Tira')).itens.map(i => i.nome), ['Coxinha']);
+  const [a, b] = await dupla(novo); await mesa(a, b, 'Tira'); await a.toque('#folha .linha'); await a.passa(500); await aoChegar(a, '#sBody [data-m]');
+  await b.toque('#folha .linha'); await b.passa(500); await b.lanca('Coxinha'); await b.sinc();
+  for (const x of [a, a, b]) await x.sinc(); for (const x of [a, b]) A.deepEqual((await x.conta('Tira')).itens.map(i => i.nome), ['Coxinha']);
 }, { ...online, desde: 30 });
 caso('banco', 'fechamento da gaveta escrito pela metade não some quando o outro aparelho vende', async ({ novo }) => {
   const [a, b] = await dupla(novo); await mesa(a, b, 'Venda'); await a.toque('#bResumo'); await a.p.fill('#rBody [data-g="troco"]', '100'); await a.p.locator('#rBody [data-g="troco"]').blur();

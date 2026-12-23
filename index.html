@@ -657,7 +657,7 @@ function lancar(pid,el){
 }
 $('#bVolta').onclick=()=>{
   if(fecharAberto()){$('#fechar').classList.remove('on');fx=null;renderConta();return} // pagando: só volta para a conta
-  const c=aberta;if(c&&c.status==='aberta'&&!c.itens.length&&!pagoTot(c)){contas=contas.filter(x=>x!==c);salvar()}
+  const c=aberta;if(c&&c.status==='aberta'&&!c.itens.length&&!pagoTot(c)){guardaReab(c);contas=contas.filter(x=>x!==c);salvar()}
   $('#sheet').classList.remove('on');aberta=null;fechouT=Date.now();$('#nome').value='';render()};
 const fecharAberto=()=>$('#fechar').classList.contains('on');
 const ehCasa=c=>c.status==='aberta'&&!pagoTot(c)&&!!(cliDe(c.nome)||{}).casa; // conta de quem está na aba Funcionários
@@ -1454,10 +1454,15 @@ function mapa(){
   clientes.forEach(x=>{if(ID.test(x.id||''))m['h:cli:'+x.id]=sem(x,'id')});
   return m;
 }
+/* conta reaberta e apagada vazia: o aviso "reabriu" fica no banco. Sem ele, um celular que ainda a tem como paga acharia que
+ a conta foi apagada por engano e a traria de volta, com o pagamento */
+function guardaReab(c){mapa();(c.hist||[]).filter(e=>e.k==='reabriu').forEach(e=>{const {u,...v}=e;(sync.reab=sync.reab||{})['h:'+c.id+':'+u]=v})}
 function pendentes(m){
+  const rb=sync.reab||{};
   const sets=[], dels=[], ord='pkcihm';
   Object.keys(m).forEach(k=>{const h=imp(m[k]);if(sync.base[k]!==h)sets.push({k,v:m[k],h})});
-  Object.keys(sync.base).forEach(k=>{if(!m[k])dels.push({k,d:true})});
+  Object.keys(rb).forEach(k=>{const h=imp(rb[k]);if(!m[k]&&sync.base[k]!==h)sets.push({k,v:rb[k],h})});
+  Object.keys(sync.base).forEach(k=>{if(!m[k]&&!rb[k])dels.push({k,d:true})});
   sets.sort((a,b)=>ord.indexOf(a.k[0])-ord.indexOf(b.k[0]));dels.sort((a,b)=>(a.k[0]==='c')-(b.k[0]==='c')); // conta antes dos itens; apagar conta por último
   return sets.concat(dels);
 }
@@ -1533,6 +1538,9 @@ async function sincroniza(){
   try{
     if(Object.keys(sync.tent||{}).length)await confereEnvio();
     if(sujo)await juntaAntes();
+    // o "reabriu" já está no banco: sai da fila. Se a conta voltou, entra nos horários dela; senão, espera com o que chegou sem conta
+    Object.entries(sync.reab||{}).forEach(([k,v])=>{if(sync.base[k]!==imp(v))return;delete sync.reab[k];
+      if(contas.some(c=>c.id===k.split(':')[1]))aplicaDoc(k,v);else{delete sync.base[k];(sync.orf=sync.orf||{})[k]=v}});
     let docs=[], desde=sync.desde, resta=true;
     while(resta){
       let lote=[], tam=0;const sj=sujo||enviou;sujo=false;if(sj)for(const o of pendentes(mapa())){const n=JSON.stringify(o).length;if(lote.length>=200||(lote.length&&tam+n>400000))break;lote.push(o);tam+=n}
@@ -1555,8 +1563,10 @@ function recebe(docs){
   // item ou horário que chegou quando a conta não estava aqui (apagada neste instante): fica guardado até ela voltar
   const orf=sync.orf||{}, volta=k=>[...ult.values()].some(x=>!x.d&&x.k==='c:'+k.split(':')[1]);
   Object.keys(orf).forEach(k=>{if(ult.has(k))delete orf[k];else if(volta(k)){ult.set(k,{k,v:orf[k]});delete orf[k]}});
-  // outro celular apagou a conta (sem itens) sem saber que aqui já entrou dinheiro: ela não some, volta para todos
-  ult.forEach((x,k)=>{if(!x.d||k[0]!=='c')return;const c=contas.find(c=>'c:'+c.id===k);if(c&&pagoTot(c)>0){ult.delete(k);delete sync.base[k];sujo=true}});
+  // outro celular apagou a conta (sem itens) sem saber que aqui já entrou dinheiro: ela não some, volta para todos.
+  // Se ele a reabriu depois do pagamento, sabia: aí só a parte paga (que reabrir não desfaz) segura a conta
+  const reabriu=c=>Math.max(0,...(c.hist||[]).concat([...ult.values()].filter(x=>!x.d&&x.k.startsWith('h:'+c.id+':')).map(x=>x.v)).filter(e=>e&&e.k==='reabriu').map(e=>+e.t||0));
+  ult.forEach((x,k)=>{if(!x.d||k[0]!=='c')return;const c=contas.find(c=>'c:'+c.id===k);if(c&&pagoTot(c)>0&&!(c.status==='paga'&&!(c.extra||[]).some(e=>e.pt)&&reabriu(c)>(+c.pagoEm||0))){ult.delete(k);delete sync.base[k];sujo=true}});
   const l=[...ult.values()].filter(x=>(m[x.k]?imp(m[x.k]):undefined)===sync.base[x.k]&&(x.d?m[x.k]:!m[x.k]||imp(x.v)!==sync.base[x.k]));
   l.sort((a,b)=>'pkcihm'.indexOf(a.k[0])-'pkcihm'.indexOf(b.k[0]));
   const antes=l.filter(x=>x.k[0]==='c'&&!x.d).map(x=>contas.find(c=>'c:'+c.id===x.k)).filter(Boolean).map(c=>[c,so(c,CAB)]); // como estavam aqui
