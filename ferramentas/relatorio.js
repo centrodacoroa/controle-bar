@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lê um backup do bar (.json do botão "Enviar backup") e devolve os números em JSON, calculados pelo próprio app:
+// Lê um backup do bar (arquivo do botão "Enviar backup") e devolve os números em JSON, calculados pelo próprio app:
 // são os mesmos que aparecem na Área do dono. Só lê; nada sai desta máquina.
 //   node ferramentas/relatorio.js <backup.json> [de AAAA-MM-DD] [até AAAA-MM-DD]      (padrão: últimos 30 dias do backup)
 const { comBackup, data } = require('./dados');
