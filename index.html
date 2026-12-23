@@ -547,9 +547,9 @@ function resBusca(){const q=normal(buscaProd);if(!q)return '';
 let verHist=false, fx=null, verTel=false; // fx = pagando uma parte: {} valor escrito · {n,feitos} dividir por n · {its:Set} itens marcados
 /* total escondido: o cliente vê a tela, e ver quanto já gastou pode frear o consumo. Só aparece no "Ver total" (some sozinho em 6 s)
  ou na hora de fechar a conta (botões Pix/Dinheiro). */
-let verTot=false, verTotT=null, abriuT=0, fechouT=0, pagouT=0; // horas do último abrir/fechar/pagar: o 2º toque de um toque duplo não vale
+let verTot=false, verTotT=null, abriuT=0, tirouT=0, tirouP='', fechouT=0, pagouT=0; // horas do último abrir/fechar/pagar: o 2º toque de um toque duplo não vale
 function mostrarTotal(on){clearTimeout(verTotT);verTot=on;const some=()=>{if(aberta&&digitando()){verTotT=setTimeout(some,2000);return}verTot=false;if(aberta)renderConta()};if(on)verTotT=setTimeout(some,6000);if(aberta)renderConta()}
-function abrir(id){ultimo=null;fx=null;verTel=false;buscaProd='';catAberta=null;verHist=false;abriuT=Date.now();$('#sBody').innerHTML='';clearTimeout(verTotT);verTot=false;topIds=maisPedidos();contaVendas();aberta=contas.find(c=>c.id===id);if(!aberta){render();return}$('#dup').style.display='none';$('#fechar').classList.remove('on');$('#sheet').classList.add('on');renderConta()}
+function abrir(id){ultimo=null;fx=null;verTel=false;buscaProd='';catAberta=null;verHist=false;abriuT=Date.now();$('#sBody').innerHTML='';clearTimeout(verTotT);verTot=false;topIds=maisPedidos();contaVendas();aberta=contas.find(c=>c.id===id);if(!aberta){render();return}$('#dup').style.display='none';$('#fechar').classList.remove('on');$('#sheet').classList.add('on');renderConta();$('#sBody').scrollTop=0}
 function renderConta(){
   const c=aberta, g=agrupa(c.itens), trav=c.status!=='aberta', pagando=fecharAberto(); // pagando: tela limpa (só o que pegou + pagamento)
   const ver=verTot||$('#fechar').classList.contains('on');
@@ -596,16 +596,17 @@ function renderConta(){
   if($('#cFalta'))$('#cFalta').onclick=()=>{$('#fechar').classList.remove('on');abrirPrecos()};
   if($('#cNovo'))$('#cNovo').onclick=()=>abrirPrecos(true);
   if($('#bHist'))$('#bHist').onclick=()=>{verHist=!verHist;renderConta()};
-  $('#sBody').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>lancar(b.dataset.p,!!b.closest('.abre')));
-  if($('#pBusca'))$('#pBusca').oninput=()=>{buscaProd=$('#pBusca').value;$('#pRes').innerHTML=resBusca();$('#pRes').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>lancar(b.dataset.p,false))};
+  $('#sBody').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>lancar(b.dataset.p,b));
+  if($('#pBusca'))$('#pBusca').oninput=()=>{buscaProd=$('#pBusca').value;$('#pRes').innerHTML=resBusca();$('#pRes').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>lancar(b.dataset.p,b))};
   $('#sBody').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
-    if(Date.now()-travaCat<600)return; // o 2º toque de um toque duplo cairia na grade que acabou de mudar
+    if(Date.now()-travaCat<350)return; // o 2º toque de um toque duplo cairia na grade que acabou de mudar
     const g=vendaveis().find(x=>x.id===b.dataset.c);if(!g||!g.itens.length)return;
-    if(g.itens.length===1){lancar(g.itens[0].id,false);return}
-    catAberta=catAberta===g.id?null:g.id;renderConta();
+    if(g.itens.length===1){lancar(g.itens[0].id,b);return}
+    travaCat=Date.now();catAberta=catAberta===g.id?null:g.id;renderConta();
     const ab=$('#sBody .abre');if(ab)ab.scrollIntoView({block:'nearest',behavior:'smooth'}); // painel inteiro à vista, sem precisar rolar
   });
   $('#sBody').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+    if(Date.now()-tirouT<400&&tirouP!==b.dataset.m)return;tirouT=Date.now();tirouP=b.dataset.m; // a linha sumiu e a de baixo subiu: o 2º toque não tira outro produto
     const k=c.itens.map(i=>i.p).lastIndexOf(b.dataset.m);if(k<0)return;evento(c,{t:Date.now(),k:'-',n:c.itens[k].nome});const it=c.itens.splice(k,1)[0];ultimo=null;salvar();renderConta();toast('Tirou 1 '+it.nome);
   });
   $('#bFechar').textContent=falta(c)?'Cobrar '+brl(falta(c)):c.status==='paga'||c.status==='casa'?'Reabrir':ehCasa(c)?'Fechar (casa)':'Fechar conta';
@@ -613,15 +614,24 @@ function renderConta(){
   {const bv=$('#bVolta');bv.textContent=pagando?'← Voltar para a conta':'✓ Pronto';bv.className=pagando?'b1':'b3';bv.style.gridColumn=pagando?'1/3':''} // pagando: "Pronto" não parece confirmar pagamento
   if(fecharAberto())renderFechar();
 }
-function lancar(pid,deCat){
-  const c=aberta, agora=Date.now();if(!c||c.status!=='aberta'||fecharAberto()||agora-abriuT<400)return;
+/* a lista "Pegou" cresce e empurraria os botões: rola a tela na mesma medida, para o próximo toque cair no mesmo produto */
+function semPulo(el,refaz){
+  if(!el||!el.isConnected){refaz();return}
+  const cx=['.abre','.prods','#pRes','.cats'].find(k=>el.closest(k)), at=el.dataset.p?'p':'c', id=el.dataset[at], y=el.getBoundingClientRect().top;
+  const n=[...document.querySelectorAll('#sBody '+cx)].indexOf(el.closest(cx));refaz();
+  const B=$('#sBody'), c=document.querySelectorAll('#sBody '+cx)[n], b=c&&[...c.querySelectorAll('[data-'+at+']')].find(x=>x.dataset[at]===id);if(!b)return;
+  const rola=mDeit.matches?b.closest('.colB'):B, d=()=>b.getBoundingClientRect().top-y;
+  rola.scrollTop+=d();const resta=d(); // tela sem rolagem suficiente: abre espaço embaixo
+  if(resta>1){const e=document.createElement('div');e.style.height=(rola.clientHeight+resta)+'px';(b.closest('.colB')).appendChild(e);rola.scrollTop+=d();e.style.height=Math.max(0,e.offsetHeight-(rola.scrollHeight-rola.clientHeight-rola.scrollTop))+'px'}
+}
+function lancar(pid,el){
+  const c=aberta, agora=Date.now();if(!c||c.status!=='aberta'||fecharAberto()||agora-abriuT<400||agora-travaCat<350)return;
   if(pid===ultimo&&agora-ultimoT<350){toast('Toque duplo ignorado');return}
   const p=produtos.find(x=>x.id===pid);if(!p)return;
   ultimo=pid;ultimoT=agora;
-  if(deCat){catAberta=null;travaCat=agora}
   evento(c,{t:agora,k:'+',n:p.nome}); // antes do push: conta antiga monta o histórico com os itens de antes
   c.itens.push({p:p.id,nome:p.nome,preco:p.preco>0?p.preco:0,t:agora,...(p.preco>0?{}:{sp:1})});c.t=agora;
-  salvar();renderConta();toast('+1 '+p.nome);if(navigator.vibrate)navigator.vibrate(20);
+  salvar();semPulo(el,renderConta);toast('+1 '+p.nome);if(navigator.vibrate)navigator.vibrate(20);
 }
 $('#bVolta').onclick=()=>{
   if(fecharAberto()){$('#fechar').classList.remove('on');fx=null;renderConta();return} // pagando: só volta para a conta
