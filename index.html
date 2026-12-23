@@ -160,6 +160,36 @@ a.cobra{flex:none;background:#1f8f4e;color:#fff;border-radius:10px;padding:9px 1
 .pl .sv{font-style:normal;font-size:13px;font-weight:700;color:#1f5c3a;white-space:nowrap}
 #bNuv.nk{color:#1f5c3a}#bNuv.nf{background:#fbe3e1;color:#b3261e}.cab .ic{white-space:nowrap;padding:6px 8px}
 .dif{border-radius:10px;padding:10px;margin:8px 0;font-size:15px;background:#e3f1e8;color:#1f5c3a}.dif.ruim{background:#fbe3e1;color:#7a1712}
+html,body{overscroll-behavior:none} /* puxar a tela para baixo não recarrega o app */
+.pb,.colA,.colB,.fechar{overscroll-behavior:contain}
+button,.linha,.cat,.prod{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.prod img{pointer-events:none}
+/* ===== TABLET (10"): em pé a partir de 700 px, deitado a partir de 900 px. O número de colunas das categorias também está em NCOL() ===== */
+@media (min-width:700px){
+ .top{padding:12px max(16px,calc((100vw - 1160px)/2)) 10px}.cab b{font-size:21px}.top .res{font-size:16px;padding:8px 0;margin:0}
+ .ic,.cab .ic{font-size:16px;padding:10px 14px;min-height:44px}#nome{font-size:22px}
+ .folha{max-width:1160px;background:none}.linha{min-height:64px;border-bottom:1px solid #c9d8ea}.linha .n{font-size:21px}.linha .r{font-size:15px}.sep{font-size:15px;padding-top:14px}.sep.dev{padding-bottom:12px}
+ .panel{max-width:960px}.toast{font-size:19px;padding:12px 24px}
+ .menos{padding:11px 16px;font-size:16px}.cli1{padding:11px 14px;font-size:16px}.hb{font-size:16px;padding:12px 0 6px}.hist{font-size:16px}.lista{font-size:18px}
+ .prods{grid-template-columns:repeat(6,1fr)}.cats{grid-template-columns:repeat(4,1fr)}.abre{grid-template-columns:repeat(4,1fr)}
+ .abas button,.abas.t5 button{font-size:16px;padding:13px 16px}.pfil button,.chips button{font-size:16px;padding:13px 12px}.pf button,.pf .btn{font-size:19px}
+ .fechar .btn.devm{padding:12px 6px;font-size:16px}.fechar .dv button{padding:14px 0}.fechar .fits label{padding:11px 2px;font-size:18px}.fechar .fits input{width:26px;height:26px}
+ .pc{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}.pc h4{grid-column:1/-1}.gx,.gsf{min-height:40px}.gp button{min-height:44px}.dd{padding:13px 2px;font-size:17px}
+ .res-dia .l{padding:7px 0}
+}
+@media (min-width:900px) and (orientation:landscape){
+ .folha.duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}.folha.duas>:not(.linha){grid-column:1/-1}
+ .panel{top:10px}#sheet .panel{max-width:1240px}
+ #sBody.duas{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(300px,34%) minmax(0,1fr);gap:0 16px;overflow:hidden;padding:0 12px}
+ #sBody.duas>div{overflow-y:auto;min-height:0;padding:12px 8px 12px 0}
+ #sBody.duas>.colB{padding-left:4px} #sBody.duas .lista{margin-bottom:0}
+ .cats,.abre{grid-template-columns:repeat(5,1fr)}
+ .prods{gap:8px}.prod .fi{height:76px}
+ /* pagando: o que pegou à esquerda, pagamento à direita */
+ #sheet .panel.pagando{display:grid;grid-template:auto minmax(0,1fr) auto/1fr 1fr}
+ #sheet .pagando .ph,#sheet .pagando .pf{grid-column:1/-1}
+ #sheet .pagando .fechar{max-height:none;align-content:start;border-left:1px solid #eee;padding:12px}
+}
 </style>
 </head>
 <body>
@@ -172,7 +202,7 @@ a.cobra{flex:none;background:#1f8f4e;color:#fff;border-radius:10px;padding:9px 1
 </div>
 <div class="folha" id="folha"></div>
 
-<div class="sheet" id="sheet"><div class="panel">
+<div class="sheet" id="sheet"><div class="panel" id="sPanel">
   <div class="ph"><h2 id="sNome"></h2><span class="t" id="sTot"></span></div>
   <div class="pb" id="sBody"></div>
   <div class="fechar" id="fechar"></div>
@@ -204,7 +234,7 @@ a.cobra{flex:none;background:#1f8f4e;color:#fff;border-radius:10px;padding:9px 1
 
 <script>
 const $=s=>document.querySelector(s);
-const brl=v=>'R$ '+(v||0).toFixed(2).replace('.',',');
+const brl=v=>'R$ '+(+v||0).toFixed(2).replace('.',',');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -361,11 +391,11 @@ function aplicar(s){contas=s.contas||[];mov=s.mov||[];
   {const ax=new Set(arq.ids);contas=contas.filter(c=>!ax.has(c.id))} // conta arquivada nunca volta ao celular (o estoque já conta as vendas dela)
 if(Array.isArray(s.produtos)){fotosV=s.fotosV||0;cardV=s.cardV||0;produtos=s.produtos;cats=Array.isArray(s.cats)?s.cats:undefined}migrar()}
 
-const LS='bar_v2';
+const LS='bar_v2';let tamLocal=0, sujo=true; // sujo: algo mudou aqui e ainda não foi comparado com o banco
 const copias=()=>Object.keys(localStorage).filter(x=>x.startsWith('bar_copia_')).sort();
 function salvarLocal(){const txt=JSON.stringify({...estado(),sync});
   // memória cheia: as cópias antigas saem para o estado de hoje caber
-  for(;;)try{localStorage.setItem(LS,txt);return true}catch(e){let k;try{k=copias()[0]}catch(x){}if(!k)break;localStorage.removeItem(k)}
+  for(;;)try{localStorage.setItem(LS,txt);tamLocal=txt.length;return true}catch(e){let k;try{k=copias()[0]}catch(x){}if(!k)break;localStorage.removeItem(k)}
   {
   toast('⚠︎ Memória do app cheia: não salvou! Apague fotos tiradas no celular e envie o backup.',6000);return false}}
 function carregarLocal(){try{const raw=localStorage.getItem(LS), s=JSON.parse(raw||'null');if(!s){migrar();return}
@@ -373,9 +403,12 @@ function carregarLocal(){try{const raw=localStorage.getItem(LS), s=JSON.parse(ra
   if((s.cardV||0)<CARD_V)try{if(!localStorage.getItem('bar_antes_preco0'))localStorage.setItem('bar_antes_preco0',raw)}catch(e){} // cópia de antes; falta de espaço não pode impedir de abrir
   const antigo=!Array.isArray(s.cats);
   if(antigo)try{if(!localStorage.getItem('bar_antes_categorias'))localStorage.setItem('bar_antes_categorias',raw)}catch(e){} // cópia intacta de antes da migração
-  aplicar(s);if(antigo||(s.fotosV||0)<FOTOS_V||(s.cardV||0)<CARD_V)salvarLocal()}catch(e){}}
+  aplicar(s);if(antigo||(s.fotosV||0)<FOTOS_V||(s.cardV||0)<CARD_V)salvarLocal()}catch(e){
+  // dado estragado: guarda o original e recomeça vazio e DESLIGADO (com a ligação antiga, o app mandaria apagar tudo no banco); depois baixa tudo de novo
+  try{const r=localStorage.getItem(LS);if(r)localStorage.setItem('bar_quebrado',r)}catch(x){}
+  produtos=cardapio();cats=CATS0.map(c=>({...c}));contas=[];mov=[];fech=[];clientes=[];arq={ids:[],vend:{}};cardV=0;fotosV=FOTOS_V;sync={ligado:false,desde:0,base:{}};migrar()}}
 let tmr=null;
-function salvar(){completaPrecos();const okLocal=salvarLocal();agendaSync(300);if(!db)return okLocal;clearTimeout(tmr);tmr=setTimeout(()=>{
+function salvar(){sujo=true;completaPrecos();const okLocal=salvarLocal();agendaSync(300);if(!db)return okLocal;clearTimeout(tmr);tmr=setTimeout(()=>{
   db.collection('bar').doc('estado').set({json:JSON.stringify(estado()),t:Date.now()}).catch(()=>{});
 },500);return okLocal}
 carregarLocal();
@@ -432,9 +465,9 @@ function render(){
   // caixa do dia escondido (o cliente vê a tela): toque mostra por 6 s
   $('#res').innerHTML=verCaixa?`Aberto ${brl(ab.reduce((s,c)=>s+total(c),0))} · Recebido ${brl(rec)}`:'<span class="rb">👁 Ver caixa do dia</span>';
   const q=$('#nome').value.trim().toLowerCase(), qn=normal(q), qd=telD(q), f=c=>!q||c.nome.toLowerCase().includes(q)||(qn&&normal(c.nome).includes(qn))||(qd.length>=4&&telD((cliDe(c.nome)||{}).tel).includes(qd)); // nome (com ou sem acento) ou celular
-  const linha=(c,cls)=>`<div class="linha ${cls}" data-id="${c.id}"><span class="n">${esc(c.nome)}<span class="r">${cls==='dev'?'devendo desde '+dbr(c.dia)+' · ':cls==='cobrar'?'entrou item depois de pagar · ':cls==='pago'?(c.status==='casa'?'🏠 casa · ':c.pagoEm?'pagou '+hora(c.pagoEm)+' · ':''):'desde '+(c.dia!==dia?dbr(c.dia)+' ':'')+hora(abertaEm(c))+' · '}${esc(resumo(c))}</span></span>${cls==='dev'&&zapConta(c)?`<a class="cobra" target="_blank" rel="noopener" href="${zapConta(c)}">📲 Cobrar pelo whats</a>`:''}</div>`; // sem o total: o cliente pode ver esta tela (o total fica no "Ver total" da conta)
+  const linha=(c,cls)=>`<div class="linha ${cls}" data-id="${c.id}"><span class="n">${esc(c.nome)}<span class="r">${cls==='dev'?'devendo desde '+dbr(c.dia)+' · ':cls==='cobrar'?'entrou item depois de pagar · ':cls==='pago'?(c.status==='casa'?'🏠 casa · ':(c.dia!==dia?'conta de '+dbr(c.dia)+' · ':'')+(c.pagoEm?'pagou '+hora(c.pagoEm)+' · ':'')):'desde '+(c.dia!==dia?dbr(c.dia)+' ':'')+hora(abertaEm(c))+' · '}${esc(resumo(c))}</span></span>${cls==='dev'&&zapConta(c)?`<a class="cobra" target="_blank" rel="noopener" href="${zapConta(c)}">📲 Cobrar pelo whats</a>`:''}</div>`; // sem o total: o cliente pode ver esta tela (o total fica no "Ver total" da conta)
   const a=ab.filter(f).sort((x,y)=>y.t-x.t);
-  const pg=doDia().filter(c=>(c.status==='paga'&&!falta(c)||c.status==='casa')&&f(c)), co=acobrar().filter(f);
+  const pg=contas.filter(c=>(c.dia===dia||c.status==='paga'&&c.pagoDia===dia)&&(c.status==='paga'&&!falta(c)||c.status==='casa')&&f(c)), co=acobrar().filter(f);
   const dv=devendo().filter(f);
   let h=(co.length?`<div class="sep dev" style="cursor:default">Falta cobrar · ${co.length}</div>`+co.map(c=>linha(c,'cobrar')).join('')+(a.length?'<div class="sep">Abertas</div>':''):'')+a.map(c=>linha(c,'')).join('');
   if(dv.length){
@@ -446,13 +479,14 @@ function render(){
   if(q.length>=2){const nq=normal(q), dq=telD(q), ja=new Set(ab.map(c=>normal(c.nome)));
     const sug=(nq||dq.length>=4)?todosClientes().filter(o=>!nomesDe(o.x).some(n=>ja.has(n))&&((nq&&nomesDe(o.x).some(n=>n.includes(nq)))||(dq.length>=4&&telD(o.x.tel).includes(dq)))).sort((a,b)=>b.ult-a.ult).slice(0,5):[];
     if(sug.length)h=`<div class="sep">Clientes</div>`+sug.map(o=>`<div class="linha" data-cn="${esc(o.x.nome)}"><span class="n">${esc(o.x.nome)}<span class="r">${o.x.tel?'📱 final '+telD(o.x.tel).slice(-4)+' · ':''}${o.cs.length?o.cs.length+' conta(s) · última '+dbr(o.cs[0].dia):'sem contas ainda'}${o.dev?' · devendo':''}</span></span></div>`).join('')+(h?'<div class="sep">Contas</div>':'')+h}
+  $('#folha').classList.toggle('duas',!!h);
   $('#folha').innerHTML=h||`<div class="vazio">${q?(/^[\d\s()+.-]+$/.test(q)?'Ninguém com esse celular. Cadastre o celular na conta do cliente.':'Ninguém com esse nome hoje.'):'Folha em branco. Escreva o primeiro nome lá em cima.'}</div>`;
   if(h&&!q)$('#folha').insertAdjacentHTML('beforeend','<div class="vazio" style="min-height:120px"></div>');
 
   const ac=q?[]:acabando();
   if(ac.length){$('#folha').insertAdjacentHTML('afterbegin',`<div class="acaba" id="acaba">⚠︎ Acabando: ${ac.map(l=>esc(l.p.nome)+' ('+l.tem+')').join(', ')}</div>`);
     $('#acaba').onclick=async()=>{if(!await pedirPin())return;donoAba='estoque';$('#dono').classList.add('on');renderDono()}}
-  $('#folha').querySelectorAll('.linha').forEach(l=>l.onclick=()=>l.dataset.cn?criar(l.dataset.cn):abrir(l.dataset.id));
+  $('#folha').querySelectorAll('.linha').forEach(l=>l.onclick=()=>Date.now()-fechouT<400?0:l.dataset.cn?criar(l.dataset.cn):abrir(l.dataset.id));
   $('#folha').querySelectorAll('a.cobra').forEach(a=>a.onclick=e=>e.stopPropagation()); // abre o WhatsApp, não a conta
   const sd=$('#sepDev');if(sd&&!q)sd.onclick=()=>{verDevendo=!verDevendo;render()};
   const exato=ab.some(c=>normal(c.nome)===normal(q));
@@ -500,6 +534,11 @@ function htmlHist(c){
     e.k==='pagou'?'<b>pagou '+(e.pt?'parte: ':'')+(e.v?brl(+e.v)+' ':'')+'no '+fnome(e.f)+'</b>':e.k==='devendo'?'<b class="hx">ficou devendo</b>':e.k==='casa'?'<b>consumo da casa</b>':'reabriu a conta';
   return histDe(c).map(e=>`<div class="he"><span>${fmt(e.t)}</span>${txt(e)}</div>`).join('');
 }
+/* colunas da grade de categorias: igual ao CSS (celular 3, tablet em pé 4, deitado 5) */
+const mTab=matchMedia('(min-width:700px)'), mDeit=matchMedia('(min-width:900px) and (orientation:landscape)');
+const NCOL=()=>mDeit.matches?5:mTab.matches?4:3;
+[mTab,mDeit].forEach(m=>{const f=()=>{if(aberta&&!digitando())renderConta()};m.addEventListener?m.addEventListener('change',f):m.addListener(f)});
+const digitando=()=>{const a=document.activeElement;return !!(a&&a.dataset&&a.dataset.g)};
 let buscaProd=''; // busca de produto na conta (antes de cadastrar um novo)
 function resBusca(){const q=normal(buscaProd);if(!q)return '';
   const l=produtos.filter(p=>normal(p.nome).includes(q)).sort((a,b)=>(vendaN[b.id]||0)-(vendaN[a.id]||0)).slice(0,9);
@@ -508,9 +547,9 @@ function resBusca(){const q=normal(buscaProd);if(!q)return '';
 let verHist=false, fx=null, verTel=false; // fx = pagando uma parte: {} valor escrito · {n,feitos} dividir por n · {its:Set} itens marcados
 /* total escondido: o cliente vê a tela, e ver quanto já gastou pode frear o consumo. Só aparece no "Ver total" (some sozinho em 6 s)
  ou na hora de fechar a conta (botões Pix/Dinheiro). */
-let verTot=false, verTotT=null;
-function mostrarTotal(on){clearTimeout(verTotT);verTot=on;if(on)verTotT=setTimeout(()=>{verTot=false;if(aberta)renderConta()},6000);if(aberta)renderConta()}
-function abrir(id){ultimo=null;fx=null;verTel=false;buscaProd='';catAberta=null;verHist=false;clearTimeout(verTotT);verTot=false;topIds=maisPedidos();contaVendas();aberta=contas.find(c=>c.id===id);$('#dup').style.display='none';$('#fechar').classList.remove('on');$('#sheet').classList.add('on');renderConta()}
+let verTot=false, verTotT=null, abriuT=0, fechouT=0, pagouT=0; // horas do último abrir/fechar/pagar: o 2º toque de um toque duplo não vale
+function mostrarTotal(on){clearTimeout(verTotT);verTot=on;const some=()=>{if(aberta&&digitando()){verTotT=setTimeout(some,2000);return}verTot=false;if(aberta)renderConta()};if(on)verTotT=setTimeout(some,6000);if(aberta)renderConta()}
+function abrir(id){ultimo=null;fx=null;verTel=false;buscaProd='';catAberta=null;verHist=false;abriuT=Date.now();$('#sBody').innerHTML='';clearTimeout(verTotT);verTot=false;topIds=maisPedidos();contaVendas();aberta=contas.find(c=>c.id===id);if(!aberta){render();return}$('#dup').style.display='none';$('#fechar').classList.remove('on');$('#sheet').classList.add('on');renderConta()}
 function renderConta(){
   const c=aberta, g=agrupa(c.itens), trav=c.status!=='aberta', pagando=fecharAberto(); // pagando: tela limpa (só o que pegou + pagamento)
   const ver=verTot||$('#fechar').classList.contains('on');
@@ -531,6 +570,7 @@ function renderConta(){
   if(c.status==='paga')h+=`<div class="aviso ok">Paga em ${dbr(c.pagoDia)}: ${ver?pagsDe(c).map(x=>brl(x.v)+' '+fnome(x.f)).join(' + '):'no '+[...new Set(pagsDe(c).map(x=>fnome(x.f)))].join(' e ')}.</div>`;
   if(ver&&semPreco(c).length)h+=`<div class="aviso">⚠︎ Falta o preço de: ${semPreco(c).map(esc).join(', ')}. O total ainda não inclui. <u id="cFalta">Preencher</u></div>`;
   h+=`<div class="lista"><b>Pegou:</b>${Object.keys(g).length?Object.entries(g).map(([pid,x])=>`<div class="pg${pid===ultimo?' novo1':''}"><span><b class="qq">${x.q}×</b> ${esc(x.nome)}</span>${ver?`<b>${x.v>0?brl(x.v):'sem preço'}</b>`:''}${trav||pagando?'':`<button class="menos" data-m="${pid}">− tirar 1</button>`}</div>`).join(''):' <span style="color:#888">nada ainda</span>'}${pagando?'':`<button class="hb" id="bHist">🕒 Horários ${verHist?'▲':'▼'}</button>${verHist?`<div class="hist">${htmlHist(c)}</div>`:''}`}</div>`;
+  const colA=h;h='';
   if(!trav&&!fecharAberto()){const cont={};c.itens.forEach(i=>cont[i.p]=(cont[i.p]||0)+1); // pagando: produtos somem (não lança sem querer)
     const bq=n=>n?`<span class="q">${n}</span>`:'';
     const btn=(p,emo)=>`<button class="prod${p.foto?' cf':''}" data-p="${p.id}">${p.foto?imgFoto(p):emo?`<span class="e">${esc(emoDe(p))}</span>`:''}${esc(p.nome)}<span class="p">${precoTxt(p)}</span>${bq(cont[p.id])}</button>`;
@@ -538,13 +578,17 @@ function renderConta(){
     if(top.length)h+=`<div class="tit">Mais pedidos</div><div class="prods">${top.map(p=>btn(p,1)).join('')}</div>`;
     const gs=vendaveis(), ia=gs.findIndex(g=>g.id===catAberta);
     if(ia<0)catAberta=null;
-    const ins=ia<0?-1:Math.min(Math.floor(ia/3)*3+2,gs.length-1); // painel entra logo abaixo da linha da categoria tocada
+    const nc=NCOL(), ins=ia<0?-1:Math.min(Math.floor(ia/nc)*nc+nc-1,gs.length-1); // painel entra logo abaixo da linha da categoria tocada
     h+=`${gs.length?'<div class="tit" style="margin-top:16px">Categorias</div>':''}<div class="cats">${gs.map((g,i)=>{
       const n=g.itens.reduce((s,p)=>s+(cont[p.id]||0),0);
       let b=`<button class="cat${i===ia?' on':''}" data-c="${g.id}"><span class="e">${esc(g.e)}</span>${esc(g.nome)}${g.itens.length===1?`<span class="p">${precoTxt(g.itens[0])}</span>`:''}${bq(n)}</button>`;
       if(i===ins){const a=gs[ia];b+=`<div class="abre">${a.itens.map(p=>btn(p,0)).join('')}</div>`}
       return b}).join('')}</div><div class="tit" style="margin-top:16px">Buscar produto</div><input id="pBusca" data-g="busca" class="bprod" placeholder="🔍 Nome do produto" autocomplete="off" value="${esc(buscaProd)}"><div id="pRes">${resBusca()}</div><button class="gadd" id="cNovo" style="margin-top:14px">+ Cadastrar produto que faltou</button>`}
-  $('#sBody').innerHTML=h;
+  const B=$('#sBody'), rol=['.colA','.colB'].map(k=>(B.querySelector(k)||{}).scrollTop||0);
+  B.classList.toggle('duas',!!h);$('#sPanel').classList.toggle('pagando',pagando);
+  B.innerHTML=`<div class="colA">${colA}</div>`+(h?`<div class="colB">${h}</div>`:'');
+  ['.colA','.colB'].forEach((k,i)=>{const e=B.querySelector(k);if(e)e.scrollTop=rol[i]}); // refez a tela: mantém a rolagem
+  if(mDeit.matches){const n=B.querySelector('.novo1');if(n)n.scrollIntoView({block:'nearest'})}
   $('#sBody').querySelectorAll('[data-ab]').forEach(u=>u.onclick=()=>abrir(u.dataset.ab));
   if($('#cTel'))$('#cTel').onclick=()=>{verTel=true;renderConta();const i=$('#cTelI');if(i)i.focus()};
   if($('#cTelX'))$('#cTelX').onclick=()=>{verTel=false;renderConta()};
@@ -565,12 +609,12 @@ function renderConta(){
     const k=c.itens.map(i=>i.p).lastIndexOf(b.dataset.m);if(k<0)return;evento(c,{t:Date.now(),k:'-',n:c.itens[k].nome});const it=c.itens.splice(k,1)[0];ultimo=null;salvar();renderConta();toast('Tirou 1 '+it.nome);
   });
   $('#bFechar').textContent=falta(c)?'Cobrar '+brl(falta(c)):c.status==='paga'||c.status==='casa'?'Reabrir':ehCasa(c)?'Fechar (casa)':'Fechar conta';
-  $('#bFechar').style.display=(c.status==='aberta'&&!c.itens.length)||pagando?'none':'';
+  $('#bFechar').style.display=(c.status==='aberta'&&!c.itens.length&&!pagoTot(c))||pagando?'none':'';
   {const bv=$('#bVolta');bv.textContent=pagando?'← Voltar para a conta':'✓ Pronto';bv.className=pagando?'b1':'b3';bv.style.gridColumn=pagando?'1/3':''} // pagando: "Pronto" não parece confirmar pagamento
   if(fecharAberto())renderFechar();
 }
 function lancar(pid,deCat){
-  const c=aberta, agora=Date.now();if(!c||c.status!=='aberta'||fecharAberto())return;
+  const c=aberta, agora=Date.now();if(!c||c.status!=='aberta'||fecharAberto()||agora-abriuT<400)return;
   if(pid===ultimo&&agora-ultimoT<800){toast('Toque duplo ignorado');return}
   const p=produtos.find(x=>x.id===pid);if(!p)return;
   ultimo=pid;ultimoT=agora;
@@ -581,10 +625,10 @@ function lancar(pid,deCat){
 }
 $('#bVolta').onclick=()=>{
   if(fecharAberto()){$('#fechar').classList.remove('on');fx=null;renderConta();return} // pagando: só volta para a conta
-  const c=aberta;if(c&&c.status==='aberta'&&!c.itens.length){contas=contas.filter(x=>x!==c);salvar()}
-  $('#sheet').classList.remove('on');aberta=null;$('#nome').value='';render()};
+  const c=aberta;if(c&&c.status==='aberta'&&!c.itens.length&&!pagoTot(c)){contas=contas.filter(x=>x!==c);salvar()}
+  $('#sheet').classList.remove('on');aberta=null;fechouT=Date.now();$('#nome').value='';render()};
 const fecharAberto=()=>$('#fechar').classList.contains('on');
-const ehCasa=c=>c.status==='aberta'&&!!(cliDe(c.nome)||{}).casa; // conta de quem está na aba Funcionários
+const ehCasa=c=>c.status==='aberta'&&!pagoTot(c)&&!!(cliDe(c.nome)||{}).casa; // conta de quem está na aba Funcionários
 /* "Cobrar pelo whats" no card de quem ficou devendo (celular da ficha): abre a conversa com a mensagem pronta, alguém toca em enviar */
 function textoConta(c){
   const g=Object.values(agrupa(c.itens)), pg=pagsDe(c).slice().sort((a,b)=>(a.t||0)-(b.t||0)), rs=aPagar(c);
@@ -632,12 +676,15 @@ function renderFechar(){
   $('#fDeu').oninput=atual;
   if($('#fV'))$('#fV').oninput=()=>{fx.v=$('#fV').value;atual()};
   f.querySelectorAll('[data-it]').forEach(b=>b.onchange=()=>{b.checked?fx.its.add(b.dataset.it):fx.its.delete(b.dataset.it);atual()});
-  f.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{fx={n:+b.dataset.n,feitos:0};renderFechar()});
-  f.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const x=b.dataset.x;
-    if(x==='reabrir')reabrirConta(c);else if(x==='parte'||x==='valor'){fx={};renderFechar()}else if(x==='its'){fx={its:new Set()};renderFechar()}else if(x==='volta'){fx=null;renderFechar()}});
+  const sai=()=>{if(document.activeElement)document.activeElement.blur()};
+  f.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{sai();fx={n:+b.dataset.n,feitos:0};renderFechar()});
+  f.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const x=b.dataset.x;sai();
+    if(x==='reabrir'){if(confirm('Reabrir a conta de '+c.nome+'?\nO pagamento de '+brl(pagoTot(c))+' sai do caixa e a conta volta a ficar em aberto.'))reabrirConta(c)}else if(x==='parte'||x==='valor'){fx={};renderFechar()}else if(x==='its'){fx={its:new Set()};renderFechar()}else if(x==='volta'){fx=null;renderFechar()}});
   f.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>pagar(c,b.dataset.f));
 }
 function pagar(c,k){
+  if(Date.now()-pagouT<700)return;pagouT=Date.now(); // toque duplo não cobra duas pessoas
+  if(document.activeElement)document.activeElement.blur(); // iPad: o campo continuaria com foco e a tela ficaria com o valor velho
   const f=$('#fechar'), agora=Date.now(), sai=()=>{salvar();f.classList.remove('on');fx=null;$('#bVolta').onclick()};
   if(k==='dev'){c.itens.forEach(i=>{if(i.sp&&i.preco>0)delete i.sp});c.status='devendo';c.devendoEm=agora;evento(c,{t:agora,k:'devendo'});toast(c.nome+' ficou devendo');sai();return}
   if(k==='casa'){if(c.status!=='aberta')return;if(pagoTot(c)){toast('Esta conta já tem pagamento: não pode ser da casa',2500);return}
@@ -657,7 +704,7 @@ function pagar(c,k){
   sai();
 }
 $('#bFechar').onclick=()=>{const c=aberta,f=$('#fechar');
-  if((c.status==='paga'&&!falta(c)||c.status==='casa')&&!fecharAberto()){reabrirConta(c);return}
+  if((c.status==='paga'&&!falta(c)||c.status==='casa')&&!fecharAberto()){if(c.status==='paga'&&!confirm('Reabrir a conta de '+c.nome+'?\nO pagamento de '+brl(pagoTot(c))+' sai do caixa e a conta volta a ficar em aberto.'))return;reabrirConta(c);return}
   if(ehCasa(c)){pagar(c,'casa');return} // conta de funcionário: fecha direto como consumo da casa
   fx=null;if(fecharAberto()){f.classList.remove('on');renderConta();return}
   fx=fxInicio(c);f.classList.add('on');renderConta()};
@@ -716,7 +763,7 @@ function renderProdutos(){
   $('#dBody').innerHTML=h;
   const B=$('#dBody');
   B.querySelectorAll('[data-pid]').forEach(inp=>inp.onchange=()=>{const p=produtos.find(x=>x.id===inp.dataset.pid);if(!p)return;
-    if(inp.dataset.k==='preco'){const v=parseFloat(inp.value.replace(',','.'));if(!isNaN(v)&&v>=0){p.preco=v;delete p.est}else{toast('Preço inválido');inp.value=p.preco.toFixed(2).replace('.',',');return}}
+    if(inp.dataset.k==='preco'){const v=numBr(inp.value);if(v!==null&&!isNaN(v)){p.preco=v;delete p.est}else{toast('Preço inválido');inp.value=p.preco.toFixed(2).replace('.',',');return}}
     else if(inp.dataset.k==='nome'){const v=inp.value.trim();if(!v){inp.value=p.nome;toast('O nome não pode ficar vazio');return}p.nome=v}
     else p.e=inp.value.trim();
     salvar();toast('Salvo')});
@@ -858,7 +905,8 @@ function formCompra(){
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn b1" id="cX">Cancelar</button><button class="btn b3" id="cOk">Salvar</button></div></div>`;
   $('#cX').onclick=()=>$('#eForm').innerHTML='';
   $('#cOk').onclick=()=>{
-    const q=parseInt($('#cQ').value,10), v=parseFloat(($('#cV').value||'').replace(/\./g,'').replace(',','.'));
+    const q=parseInt($('#cQ').value,10), v=numBr($('#cV').value);
+    if(Number.isNaN(v)){toast('Valor pago inválido',2500);return}
     if(!(q>0)){toast('Coloque a quantidade');return}
     const p=produtos.find(x=>x.id===$('#cP').value);
     const m={id:uid(),tipo:'compra',p:p.id,q,t:Date.now()};if(v>0){m.custo=v;p.custo=v/q}
@@ -1013,7 +1061,7 @@ function diasTodos(){const s=new Set();contas.forEach(c=>{s.add(c.dia);pagsDe(c)
 const DSEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'], MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const nomeDia=d=>DSEM[new Date(d+'T12:00:00').getDay()]+' '+dbr(d);
 const difTxt=x=>Math.abs(x)<0.01?'bateu ✓':x>0?'sobrou '+brl(x):'faltou '+brl(-x);
-const numBr=s=>{s=String(s||'').trim().replace(/^R\$\s*/,'');if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=Number(s);return isFinite(n)&&n>=0?n:NaN};
+const numBr=s=>{s=String(s||'').trim().replace(/^R\$\s*/,'');if(!s)return null;if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=Number(s);return isFinite(n)&&n>=0?n:NaN};
 /* gaveta: troco + dinheiro recebido − retiradas = o que deveria ter */
 function gavetaHtml(d){
   const x=(fechDe(d)||{}).cx||{}, v=k=>x[k]!=null?String(x[k]).replace('.',','):'';
@@ -1040,10 +1088,10 @@ function autoFech(){
   fal.forEach(d=>fech.push({dia:d,t:Date.now(),tot:diaTot(d),auto:1}));salvar();
 }
 /* conta paga há mais de ARQ_DIAS sai do celular (continua no banco). Só com tudo enviado; nunca aberta, devendo ou com falta */
-const ARQ_DIAS=40;let ultArq=0;
+const ARQ_DIAS=40, arqDias=()=>tamLocal>3e6?15:ARQ_DIAS;let ultArq=0; // memória passando da metade: guarda menos dias no aparelho
 function arquiva(forca){
   if(!sync.ligado||falhas||Object.keys(sync.tent||{}).length||(!forca&&Date.now()-ultArq<3600e3))return 0;ultArq=Date.now();
-  const lim=dstr(new Date(Date.now()-VIRA-ARQ_DIAS*864e5)), velho=Date.now()-ARQ_DIAS*864e5, m=mapa();
+  const nd=arqDias(), lim=dstr(new Date(Date.now()-VIRA-nd*864e5)), velho=Date.now()-nd*864e5, m=mapa();
   const chaves=c=>['c:'+c.id,...c.itens.map(i=>'i:'+c.id+':'+i.u),...(c.hist||[]).map(e=>'h:'+c.id+':'+e.u)];
   const A=contas.filter(c=>c!==aberta&&(c.status==='paga'&&!falta(c)||c.status==='casa')&&c.dia<lim&&pagsDe(c).every(x=>(x.dia||'')<lim)&&ativ(c)<velho&&chaves(c).every(k=>m[k]&&sync.base[k]===imp(m[k])));
   if(!A.length)return 0;
@@ -1259,16 +1307,20 @@ function pendentes(m){
 /* aplica um registro vindo do banco, sempre no mesmo objeto (a conta aberta na tela continua valendo) */
 const ID=/^[A-Za-z0-9_-]{1,60}$/;
 function poe(lista,id,v){let o=lista.find(x=>x.id===id);if(!o){o={id};lista.push(o)}Object.keys(o).forEach(k=>{if(k!=='id')delete o[k]});Object.assign(o,v,{id});return o}
+/* fechamento vindo do banco: só número onde é número (vai para a tela) */
+function limpaFech(v){const o={...v}, num=(x,fora)=>{const r={};Object.keys(x).forEach(k=>{r[k]=fora.includes(k)||x[k]==null?x[k]:+x[k]||0});return r};o.t=+o.t||0;
+  if(o.tot&&typeof o.tot==='object'){o.tot=num(o.tot,['prods']);o.tot.prods=Array.isArray(o.tot.prods)?o.tot.prods.filter(Array.isArray).map(p=>[String(p[0]),+p[1]||0,+p[2]||0]):[]}else delete o.tot;
+  if(o.cx&&typeof o.cx==='object'){o.cx=num(o.cx,['mot']);if(o.cx.mot!==undefined)o.cx.mot=String(o.cx.mot)}else delete o.cx;return o}
 function aplicaDoc(k,v,d){
   const [t,a,b]=k.split(':');if(!ID.test(a||''))return;
   if(t==='p'){if(d)produtos=produtos.filter(x=>x.id!==a);else{const p=poe(produtos,a,v);p.preco=+p.preco||0;p.nome=String(p.nome||'');if(p.foto&&!/^(fotos\/[a-z0-9-]+\.jpg|data:image\/jpeg;base64,[A-Za-z0-9+\/=]+)$/.test(p.foto))p.foto='';if(!ID.test(p.cat||''))p.cat=''}}
   else if(t==='k'){if(d)cats=cats.filter(x=>x.id!==a);else{const c=poe(cats,a,v);c.nome=String(c.nome||'')}}
-  else if(t==='m'){if(d)mov=mov.filter(x=>x.id!==a);else poe(mov,a,v)}
+  else if(t==='m'){if(d)mov=mov.filter(x=>x.id!==a);else{const m=poe(mov,a,v);m.tipo=m.tipo==='contagem'?'contagem':'compra';if(!ID.test(m.p||''))m.p='';['q','t','custo','calc'].forEach(k=>{if(m[k]!=null)m[k]=+m[k]||0})}}
   else if(t==='c'){if(d){contas=contas.filter(x=>x.id!==a);return}
     let c=contas.find(x=>x.id===a);if(!c){c={id:a,itens:[]};contas.push(c)}CAB.forEach(f=>{if(v[f]===undefined)delete c[f];else c[f]=v[f]});c.nome=String(c.nome||'');c.dia=String(c.dia||hoje());
     if(c.pagoV!==undefined)c.pagoV=+c.pagoV||0;if(c.extra!==undefined)c.extra=Array.isArray(c.extra)?c.extra.filter(x=>x&&typeof x==='object').map(x=>({...x,v:+x.v||0})):[]}
   else if(t==='h'&&a==='fecha'){if(!/^\d{4}-\d\d-\d\d$/.test(b||''))return;if(d){fech=fech.filter(x=>x.dia!==b);return}
-    if(!v||typeof v!=='object')return;const o={...v,dia:b},ix=fech.findIndex(x=>x.dia===b);if(ix>=0)fech[ix]=o;else fech.push(o)}
+    if(!v||typeof v!=='object')return;const o={...limpaFech(v),dia:b},ix=fech.findIndex(x=>x.dia===b);if(ix>=0)fech[ix]=o;else fech.push(o)}
   else if(t==='h'&&a==='cli'){if(!ID.test(b||''))return;if(d){clientes=clientes.filter(x=>x.id!==b);return}
     if(!v||typeof v!=='object')return;const o={...v,id:b};o.nome=String(o.nome||'');if(o.tel!==undefined)o.tel=telD(o.tel).slice(0,13);if(o.apel!==undefined)o.apel=Array.isArray(o.apel)?o.apel.map(String):[];
     const ix=clientes.findIndex(x=>x.id===b);if(ix>=0)clientes[ix]=o;else clientes.push(o)}
@@ -1301,26 +1353,27 @@ async function confereEnvio(){
 async function sincroniza(){
   if(!chave()||!sync.ligado)return;
   if(rodando){denovo=true;return}
-  rodando=true;denovo=false;
+  rodando=true;denovo=false;let enviou=false;
   try{
     if(Object.keys(sync.tent||{}).length)await confereEnvio();
     let docs=[], desde=sync.desde, resta=true;
     while(resta){
-      let lote=[], tam=0;for(const o of pendentes(mapa())){const n=JSON.stringify(o).length;if(lote.length>=200||(lote.length&&tam+n>400000))break;lote.push(o);tam+=n}
-      if(lote.length){sync.tent=sync.tent||{};lote.forEach(o=>{if(!o.d)sync.tent[o.k]=o.h});salvarLocal()}
+      let lote=[], tam=0;const sj=sujo||enviou;sujo=false;if(sj)for(const o of pendentes(mapa())){const n=JSON.stringify(o).length;if(lote.length>=200||(lote.length&&tam+n>400000))break;lote.push(o);tam+=n}
+      if(lote.length){enviou=true;sync.tent=sync.tent||{};lote.forEach(o=>{if(!o.d)sync.tent[o.k]=o.h});salvarLocal()}
       const j=await rpc(desde,lote.map(({k,v,d})=>d?{k,d}:{k,v}));
       lote.forEach(o=>{delete sync.tent[o.k];if(o.d)delete sync.base[o.k];else sync.base[o.k]=o.h});
       docs=docs.concat(j.docs);if(j.docs.length)desde=j.docs[j.docs.length-1].r;
       resta=j.mais||lote.length>=200||tam>300000;
     }
-    const mudou=recebe(docs);sync.desde=desde;salvarLocal();falhas=0;erroSync='';ultimoOk=Date.now();
+    const mudou=recebe(docs), grava=mudou||enviou||desde!==sync.desde;if(mudou)sujo=true;sync.desde=desde;if(grava)salvarLocal();falhas=0;erroSync='';ultimoOk=Date.now();
     if(mudou)repinta();
     try{autoFech();if(arquiva())repinta()}catch(e){}
-  }catch(e){falhas++;erroSync=/chave/.test(e.message)?'chave':'rede';salvarLocal()}
+  }catch(e){sujo=true;falhas++;erroSync=/chave/.test(e.message)?'chave':'rede';salvarLocal()}
   finally{rodando=false;nuvem();if(denovo)agendaSync(300)}
 }
 /* o que mudou aqui enquanto a resposta vinha não é pisado: sobe na próxima */
 function recebe(docs){
+  if(!docs.length)return false;
   const m=mapa(), ult=new Map(), ax=new Set(arq.ids);docs.forEach(x=>{if('cih'.includes(x.k[0])&&ax.has(x.k.split(':')[1]))return;ult.set(x.k,x)});
   const l=[...ult.values()].filter(x=>(m[x.k]?imp(m[x.k]):undefined)===sync.base[x.k]&&(x.d?m[x.k]:!m[x.k]||imp(x.v)!==sync.base[x.k]));
   l.sort((a,b)=>'pkcihm'.indexOf(a.k[0])-'pkcihm'.indexOf(b.k[0]));
@@ -1363,7 +1416,7 @@ async function ligar(k,auto){
     try{localStorage.setItem('bar_antes_online',JSON.stringify(estado()))}catch(e){}
     if(!manda){contas=[];mov=[];arq={ids:[],vend:{}};clientes=[];if(aberta){aberta=null;$('#sheet').classList.remove('on')}}
     if(!mandaP)produtos.forEach(p=>p.preco=0);
-    sync={ligado:true,desde,base:{}};
+    sync={ligado:true,desde,base:{}};sujo=true;
     const ax=new Set(arq.ids), deArq=x=>'cih'.includes(x.k[0])&&ax.has(x.k.split(':')[1]);
     const vivos=docs.filter(x=>!x.d&&!deArq(x)), mortos=docs.filter(x=>x.d&&!deArq(x));
     if(vivos.some(x=>x.k[0]==='p')){
@@ -1401,7 +1454,7 @@ $('#bNuv').onclick=async()=>{
   if(navigator.share){try{await navigator.share({text:'Link secreto do bar (não repasse):\n'+u});return}catch(e){if(e&&e.name==='AbortError')return}}
   prompt('Copie o link secreto:',u);
 };
-setInterval(()=>{if(!document.hidden&&!(falhas>2&&Date.now()%5))sincroniza()},4000);
+let volta=0;setInterval(()=>{volta++;if(!document.hidden&&!(falhas>2&&volta%2))sincroniza()},4000); // sem internet: tenta a cada 8 s
 window.addEventListener('online',()=>agendaSync(200));document.addEventListener('visibilitychange',()=>{if(!document.hidden)agendaSync(100)});
 const ligaSozinho=()=>{if(ABERTO&&!sync.ligado&&!rodando&&!document.hidden&&!/bar=/.test(location.hash))ligar(chave(),true)};
 setTimeout(()=>{nuvem();lerLigacao();ligaSozinho();agendaSync(100)},300);setInterval(()=>{if(erroSync!=='chave')ligaSozinho()},15000);window.addEventListener('online',ligaSozinho);window.addEventListener('hashchange',lerLigacao);
@@ -1435,7 +1488,7 @@ async function abrirEntrada(d){
   $('#iX').onclick=()=>$('#eForm').innerHTML='';
   $('#iOk').onclick=()=>{const agora=Date.now();let n=0;
     d.itens.forEach((it,i)=>{let pid=$(`[data-ei="${i}"]`).value;const q=parseInt($(`[data-eq="${i}"]`).value,10);
-      const v=parseFloat(($(`[data-ev="${i}"]`).value||'').replace(/\./g,'').replace(',','.'));
+      const v=numBr($(`[data-ev="${i}"]`).value);
       if(!pid||!(q>0))return;
       if(pid==='novo'){const np={id:uid(),e:'',nome:cap(String(it.nome).trim()),preco:0,cat:''};produtos.push(np);pid=np.id}
       const p=produtos.find(x=>x.id===pid);const m={id:uid(),tipo:'compra',p:pid,q,t:agora};if(v>0){m.custo=v;p.custo=v/q}
@@ -1446,6 +1499,19 @@ async function abrirEntrada(d){
 }
 {const d=lerEntrada();if(d)setTimeout(()=>abrirEntrada(d),300)}
 
+/* botão/gesto Voltar do tablet: fecha a tela de cima em vez de sair do app */
+function topo(){const on=s=>$(s).classList.contains('on');
+  if(on('#precos'))return ()=>$('#pVolta').onclick();
+  if(on('#dono'))return ()=>{if(verCli||verDia||verRel){verCli=null;cliArq=null;verDia=null;arqDia=null;verRel=null;renderDono()}else $('#dVolta').onclick()};
+  if(on('#resumo'))return ()=>$('#rVolta').onclick();
+  if(on('#sheet'))return ()=>$('#bVolta').onclick();
+  if($('#nome').value)return ()=>{$('#nome').value='';render()};
+  return null}
+let guarda=!!(history.state&&history.state.bar);
+const poeGuarda=()=>{if(!guarda&&topo()){history.pushState({bar:1},'');guarda=true}};
+document.addEventListener('click',()=>setTimeout(poeGuarda,0));$('#nome').addEventListener('input',poeGuarda);
+window.addEventListener('popstate',()=>{if(location.hash)return;guarda=!!(history.state&&history.state.bar);if(guarda)return;const f=topo();if(f){f();poeGuarda()}});
+
 setInterval(()=>{if(hoje()!==dia&&!aberta)render()},60000);
 render();botaoPrecos();
 setTimeout(()=>{if(!sync.ligado)try{autoFech()}catch(e){}},1500);
@@ -1454,7 +1520,14 @@ setTimeout(()=>{if(!sync.ligado)try{autoFech()}catch(e){}},1500);
 try{if(!localStorage.getItem('bar_copia_'+hoje()))salvarCopiaSeguranca()}catch(e){}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 /* funcionar sem internet */
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const sw=navigator.serviceWorker;let tinha=!!sw.controller, nova=false;
+  sw.addEventListener('controllerchange',()=>{if(tinha)nova=true;tinha=true});
+  sw.register('sw.js').then(r=>setInterval(()=>r.update().catch(()=>{}),30*60e3)).catch(()=>{});
+  // tablet que fica ligado o dia todo: entra na versão nova sozinho, só com a tela inicial parada
+  let toque=Date.now();document.addEventListener('pointerdown',()=>{toque=Date.now()});
+  setInterval(()=>{if(nova&&!rodando&&!topo()&&!document.querySelector('.dup[style*="block"]')&&Date.now()-toque>60e3&&navigator.onLine)location.reload()},20e3);
+}
 
 /* cópia na nuvem (quando aberto dentro do Claude) */
 (async()=>{try{

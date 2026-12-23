@@ -4,7 +4,8 @@ App de anotação do balcão: substitui o caderno de contas. Uma tela só, imita
 
 - `index.html`: o app inteiro (HTML, CSS e JS num arquivo só)
 - `sw.js` + `manifest.webmanifest`: abre sem internet e pode ser instalado na tela inicial
-- Dados ficam no próprio celular (localStorage `bar_v2`). O backup é o arquivo `.json`, enviado pelo botão "Enviar backup" (área do dono ou "Fechar dia")
+- Feito para celular e para tablet de 10" (em pé ou deitado; deitado mostra a conta em duas colunas)
+- Dados ficam no próprio aparelho (localStorage `bar_v2`) e são compartilhados entre os aparelhos pelo banco online (`banco/banco.sql`). Sem internet continua funcionando e sobe depois. O backup é o arquivo `.json`, enviado pelo botão "Enviar backup" (área do dono ou "Fechar dia")
 
 Regra que manda em tudo: lançar um item em no máximo 3 toques.
 
