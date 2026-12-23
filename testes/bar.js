@@ -34,7 +34,8 @@ async function aparelho(nav, app, banco, opc = {}) {
     if (banco && /\/rest\/v1\/rpc\/bar_sync$/.test(u)) {
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (req.method() === 'OPTIONS') return rota.fulfill({ status: 204, headers: cors });
-      const j = await banco.rpc(req.postDataJSON());
+      const j = await banco.rpc(req.postDataJSON()).catch(e => { if (!a.fim) throw e; });
+      if (a.fim) return; // o teste já acabou e o banco dele foi desligado: a conversa que ficou no meio não interessa
       if (a.morre && req.postDataJSON().p_ops.some(o => o.k.startsWith('i:'))) { a.morto = await p.evaluate(() => ({ ...localStorage })); a.rede = false; return rota.abort('connectionreset'); } // o app morre depois de mandar um item e antes da resposta: "morto" é o que ficou gravado
       if (a.perdeResposta) return rota.abort('connectionreset'); // o banco gravou, mas a resposta não chegou
       return rota.fulfill({ json: j, headers: cors });

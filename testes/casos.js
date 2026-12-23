@@ -330,7 +330,7 @@ caso('banco', 'cada aparelho recebe uma parte da mesma conta: as duas ficam no c
   await entra(a); await parte(a, '5', 'pix'); await a.sinc(); await entra(b); await parte(b, '8', 'dinheiro');
   b.rede = true; for (const x of [b, a, b]) await x.sinc();
   for (const x of [a, b]) { const t = await x.dia(); A.deepEqual([t.pix, t.din], [5, 8]); A.equal((await x.conta('Racha')).falta, 5); }
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('banco', 'conta paga num aparelho não volta para "devendo" nem "aberta" por causa do outro', async ({ novo }) => {
   const [a, b] = await dupla(novo);
   for (const [nome, faz, esp] of [['Fiado', x => x.toque('#fechar [data-f="dev"]'), 18], ['Parte', x => parte(x, '5', 'dinheiro'), 23]]) {
@@ -339,18 +339,18 @@ caso('banco', 'conta paga num aparelho não volta para "devendo" nem "aberta" po
     for (const x of [a, b]) { const c = await x.conta(nome); A.equal(c.status, 'paga', nome); A.equal(c.pago, esp); }
     A.deepEqual(await a.dia(), await b.dia()); await a.passa(800); await b.passa(800);
   }
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('banco', 'os dois gravam no mesmo instante: o pagamento que o banco perdeu volta', async ({ novo, banco }) => {
   const [a, b] = await dupla(novo); await mesa(a, b, 'Junto'); const id = (await a.conta('Junto')).id, velha = (await a.ve(() => mapa()))['c:' + id];
   await entra(a); await a.paga('pix'); await a.sinc();
   await banco.rpc({ p_chave: 'aberto-centro-da-coroa', p_desde: 0, p_ops: [{ k: 'c:' + id, v: { ...velha, status: 'devendo', devendoEm: 1 } }] });
   for (const x of [a, a, b]) await x.sinc(); for (const x of [a, b]) { A.equal((await x.conta('Junto')).status, 'paga'); A.equal((await x.dia()).pix, 18); }
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('banco', 'conta que recebeu uma parte não some quando o outro tira os itens e sai', async ({ novo }) => {
   const [a, b] = await dupla(novo); await mesa(a, b, 'Some'); b.rede = false; await entra(b); await parte(b, '5', 'pix');
   await a.toque('#folha .linha'); await a.passa(500); await a.toque('#sBody [data-m]'); await a.toque('#bVolta'); await a.sinc(); A.equal(await a.conta('Some'), undefined);
   b.rede = true; for (const x of [b, a, b, a]) await x.sinc(); for (const x of [a, b]) A.equal((await x.dia()).pix, 5);
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('banco', 'reabrir vale mais que o pagamento de antes', async ({ novo }) => {
   const [a, b] = await dupla(novo); await mesa(a, b, 'Reabre'); await entra(a); await a.paga('pix'); await a.sinc(); await b.sinc();
   await b.ve(() => { const real = Date.now; Date.now = () => real() - 120e3; }); // relógio do outro aparelho 2 minutos atrasado
@@ -362,42 +362,42 @@ caso('banco', 'com o valor sendo digitado, "Ficou devendo" não apaga o pagament
   await entra(a); await a.paga('dinheiro'); await a.sinc(); await b.sinc(); A.equal(await b.p.isVisible('#fechar [data-f="dev"]'), true); // a tela não muda embaixo do dedo
   await b.toque('#fechar [data-f="dev"]'); await b.sinc(); await a.sinc();
   for (const x of [a, b]) { A.equal((await x.conta('Digita')).status, 'paga'); A.equal((await x.dia()).din, 18); }
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('banco', 'item do outro aparelho não some se a conta foi apagada aqui no mesmo instante', async ({ novo }) => {
   const [a, b] = await dupla(novo); await a.precos(P); await a.sinc(); await b.sinc(); await a.abre('Instante'); await a.sinc(); await b.sinc();
   await b.toque('#folha .linha'); await b.passa(500); await b.lanca('Original'); await b.sinc();
   // a resposta com o item chega logo depois de "Pronto" na conta ainda vazia
   await a.ve(async () => { while (rodando) await Promise.resolve(); const real = rpc; rpc = async (...x) => { const j = await real(...x); if (j.docs.some(d => d.k[0] === 'i') && aberta) $('#bVolta').onclick(); return j; }; await sincroniza(); rpc = real; });
   await a.sinc(); await b.sinc(); A.equal((await a.conta('Instante')).total, 18); A.equal((await b.conta('Instante')).total, 18);
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('banco', 'item tirado enquanto chega novidade do outro aparelho some dos dois', async ({ novo }) => {
   const [a, b] = await dupla(novo); await mesa(a, b, 'Tira'); await b.toque('#folha .linha'); await b.passa(500); await b.lanca('Coxinha'); await b.sinc(); await a.toque('#folha .linha'); await a.passa(500);
   await a.ve(async () => { while (rodando) await Promise.resolve(); const real = rpc; rpc = async (...x) => { const j = await real(...x); if (j.docs.length && aberta.itens.length) { rpc = real; $('#sBody [data-m]').onclick(); } return j; }; await sincroniza(); rpc = real; });
   for (const x of [a, b]) await x.sinc(); for (const x of [a, b]) A.deepEqual((await x.conta('Tira')).itens.map(i => i.nome), ['Coxinha']);
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('banco', 'fechamento da gaveta escrito pela metade não some quando o outro aparelho vende', async ({ novo }) => {
   const [a, b] = await dupla(novo); await mesa(a, b, 'Venda'); await a.toque('#bResumo'); await a.p.fill('#rBody [data-g="troco"]', '100'); await a.p.locator('#rBody [data-g="troco"]').blur();
   await entra(b); await b.paga('dinheiro'); await b.sinc(); await a.sinc();
   A.equal(await a.p.inputValue('#rBody [data-g="troco"]'), '100'); await a.toque('#rBody .gok'); A.equal(await a.ve(() => fechDe(hoje()).cx.esp), 118);
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('caixa', '"Aberto" no caixa do dia desconta a parte já paga', async ({ novo }) => {
   const a = await novo(); await a.precos(P); await a.abre('Meio'); await a.lanca('Original'); await a.fechar(); await parte(a, '5', 'pix'); await a.toque('#bVolta'); await a.toque('#bVolta');
   await a.toque('#res'); A.match(await a.p.textContent('#res'), /Aberto R\$ 13,00 · Recebido R\$ 5,00/);
-}, { desde: 29 });
+}, { desde: 30 });
 caso('caixa', 'fiado antigo pago sai do "devendo" mesmo com o dia arquivado', async ({ novo }) => {
   const a = await novo(); await a.precos(P); await a.sinc();
   await a.abre('Pagou'); await a.lanca('Coxinha'); await a.fechar(); await a.paga('pix'); await a.abre('Deve'); await a.lanca('Original'); await a.fechar(); await a.toque('#fechar [data-f="dev"]'); await a.sinc();
   await dias(a, 45); await a.sinc(); await a.ve(() => arquiva(true)); const v = () => a.ve(() => { const t = totDe('2027-01-05'); return [t.vend, t.pix, t.dev, !!fechDe('2027-01-05').arq]; });
   A.deepEqual(await v(), [25.5, 7.5, 18, true]); await a.ve(() => render()); await a.toque('#sepDev'); await a.toque('#folha .linha.dev'); await a.passa(500); await a.fechar(); await a.paga('dinheiro');
   A.deepEqual(await v(), [25.5, 7.5, 0, true]);
-}, { ...online, desde: 29 });
+}, { ...online, desde: 30 });
 caso('estoque', 'primeira mercadoria lançada não desconta o que foi vendido em dias anteriores', async ({ novo }) => {
   const a = await novo(); await a.precos(P); const id = await a.ve(() => produtos.find(p => p.nome === 'Original').id);
   await a.abre('Antes'); await a.lanca('Original', 3); await a.toque('#bVolta'); await dias(a, 1);
   await a.abre('Hoje'); await a.lanca('Original', 2); await a.toque('#bVolta'); // chegou de tarde, só lançaram depois das primeiras vendas
   await a.toque('#bDono'); await a.toque('[data-aba="estoque"]'); await a.toque('#eCompra'); await a.p.selectOption('#cP', id); await a.p.fill('#cQ', '24'); await a.toque('#cOk');
   A.equal(await a.ve(i => estoqueDe(i), id), 22);
-}, { desde: 29 });
+}, { desde: 30 });
 caso('estoque', 'quantidade 1.200 é mil e duzentos, e "2 fardos" não vira 2', async ({ novo }) => {
   const a = await novo(); const id = await a.ve(() => produtos.find(p => p.nome === 'Original').id);
   await a.toque('#bDono'); await a.toque('[data-aba="estoque"]'); await a.toque('#eCompra'); await a.p.selectOption('#cP', id);
@@ -405,7 +405,7 @@ caso('estoque', 'quantidade 1.200 é mil e duzentos, e "2 fardos" não vira 2', 
   await a.p.fill('#cQ', '1.200'); await a.toque('#cOk'); A.equal(await a.ve(i => estoqueDe(i), id), 1200);
   await a.toque('#eCont'); await a.p.fill(`[data-cp="${id}"]`, '10 cx'); await a.toque('#kOk'); A.equal(await a.ve(() => mov.length), 1);
   await a.p.fill(`[data-cp="${id}"]`, '1.150'); await a.toque('#kOk'); A.equal(await a.ve(i => estoqueDe(i), id), 1150);
-}, { desde: 29 });
+}, { desde: 30 });
 
 /* noite sorteada: aparelhos mexem nas mesmas contas, com a internet caindo e a resposta se perdendo. No fim: nenhum item ou pagamento some,
  nada aparece duas vezes e todos mostram o mesmo. O número é o sorteio: se falhar, dá para repetir igual */
@@ -447,7 +447,7 @@ const noite = async (novo, semente, { aparelhos = 3, passos = 60 } = {}) => {
   A.equal(Object.values(cs).reduce((n, c) => n + c.pts.length, 0), partes.length, diz('parte repetida'));
   for (const c of pagas.keys()) if (!reabertas.has(c)) A.equal(cs[c].status, 'paga', diz('conta paga voltou a ' + cs[c].status + '\n' + rota.filter(r => r.includes(c)).join('\n')));
 };
-for (const n of [11, 22, 33, 44]) caso('banco', `noite sorteada ${n}: nada some, nada repete, todos iguais`, ({ novo }) => noite(novo, n), { ...online, desde: 29 });
+for (const n of [11, 22, 33, 44]) caso('banco', `noite sorteada ${n}: nada some, nada repete, todos iguais`, ({ novo }) => noite(novo, n), { ...online, desde: 30 });
 
 /* ===== tablet ===== */
 for (const [nome, tela] of [['deitado', { width: 1280, height: 800 }], ['deitado com barra', { width: 1280, height: 640 }], ['em pé', { width: 800, height: 1280 }], ['celular', { width: 390, height: 800 }]])
