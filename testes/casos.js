@@ -188,6 +188,36 @@ caso('estoque', 'previsão de compra: em bares inventados, erra menos que a méd
   for (const nd of [8, 16, 24]) { const { nova, media, certo } = mede('comum', nd, 60); A.ok(nova.dia < media.dia - 3, `${nd} dias: ${nova.dia} x ${media.dia}`); A.ok(nova.dia < certo.dia + 9); A.ok(nova.falta < 13, 'faltou ' + nova.falta); A.ok(nova.sobra < 50, 'sobrou ' + nova.sobra); }
 });
 
+/* ===== painel do dono ===== */
+caso('caixa', 'painel: mesmos números de Dias, Clientes e Estoque, e leva até eles', async ({ novo }) => {
+  const a = await novo(); await a.precos(P);
+  await a.abre('Fiado'); await a.lanca('Original', 2); await a.fechar(); await a.toque('#fechar [data-f="dev"]'); await a.passa(500);
+  await a.abre('Esquecida'); await a.lanca('Coxinha'); await a.toque('#bVolta'); await dias(a, 1);
+  await a.abre('Pagou'); await a.lanca('Original'); await a.lanca('Coca-Cola', 4); await a.fechar(); await a.paga('pix');
+  await a.ve(() => { const p = produtos.find(p => p.nome === 'Coca-Cola'); p.min = 3; mov.push({ id: 'k', tipo: 'contagem', p: p.id, q: 6, t: Date.now() - 6e5 }); salvar(); });
+  await a.toque('#bDono'); const t = async () => (await a.p.innerText('#dBody')).replace(/\s+/g, ' ');
+  let x = await t(); for (const e of [/Vendido R\$ 101,50/, /Recebido R\$ 58,00/, /Contas 3/, /1 pessoa devendo R\$ 36,00/, /desde 05\/01 · 1 dia/, /1 conta\(s\) de outro dia ainda aberta\(s\): R\$ 7,50/, /Estoque baixo · 1 Coca-Cola tem 2/i]) A.match(x, e);
+  A.deepEqual(await a.p.locator('.mvd span').allInnerTexts(), ['Coca-Cola', 'Original', 'Coxinha']);
+  await a.toque('[data-pv="1"]'); A.deepEqual(await a.p.locator('.mvd span').allInnerTexts(), ['Original', 'Coca-Cola', 'Coxinha']);
+  await a.toque('[data-per="hoje"]'); x = await t(); A.match(x, /Vendido R\$ 58,00/); A.match(x, /1 pessoa devendo R\$ 36,00/);
+  await a.toque('[data-per="7"]'); await a.toque('[data-gi="5"]'); A.match(await a.p.innerText('.gsel'), /05\/01: R\$ 43,50 · 2 conta/);
+  await a.toque('[data-gd]'); A.match(await t(), /Todos os dias.*05\/01/); await a.toque('[data-aba="painel"]');
+  await a.toque('[data-pc]'); A.match(await t(), /Devendo R\$ 36,00/); await a.toque('[data-aba="painel"]'); await a.toque('[data-pa="estoque"]'); A.match(await t(), /Chegou mercadoria/);
+}, { desde: 29 });
+caso('caixa', 'painel: mês em andamento compara com o mesmo pedaço do mês anterior', async ({ novo }) => {
+  for (const [hora, k, pa, pb] of [['2027-01-05T21:00:00-03:00', 'mes', '2026-12-01', '2026-12-05'], ['2027-03-30T21:00:00-03:00', 'mes', '2027-02-01', '2027-02-28'], ['2027-02-28T21:00:00-03:00', 'mes', '2027-01-01', '2027-01-31'], ['2027-01-05T21:00:00-03:00', 'ant', '2026-11-01', '2026-11-30']]) {
+    const a = await novo({ hora: new Date(hora) }); const p = await a.ve(k => periodo(k), k); A.deepEqual([p.pa, p.pb], [pa, pb]); }
+}, { desde: 29 });
+caso('caixa', 'painel: só mostra ▲▼ quando o período anterior foi todo anotado no app', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); const vende = async (n, q) => { await a.abre(n); await a.lanca('Original', q); await a.fechar(); await a.paga('pix'); }, ve = async () => { await a.toque('#bDono'); const t = await a.p.innerText('#dBody'); await a.toque('#dVolta'); return t; };
+  await vende('Um', 1); await dias(a, 7); await vende('Dois', 2); A.doesNotMatch(await ve(), /[▲▼]/);
+  await dias(a, 6); A.match(await ve(), /▲ 100%/);
+}, { desde: 29 });
+caso('caixa', 'painel vazio abre sem erro em todos os períodos', async ({ novo }) => {
+  const a = await novo(); await a.toque('#bDono'); for (const k of ['hoje', '7', '30', 'mes', 'ant']) { await a.toque(`[data-per="${k}"]`); A.doesNotMatch(await a.p.innerText('#dBody'), /NaN|undefined|Infinity|null/); }
+  await a.toque('#pnRel'); await a.toque('#reVolta');
+}, { desde: 29 });
+
 /* ===== links (o que a IA "mercadoria" gera) ===== */
 caso('links', 'link de nota só entra no estoque depois do Confirmar', async ({ novo }) => {
   const l = links('entrada', { total: 340, itens: [{ nome: 'Original', q: 24, custo: 240 }, { nome: 'Gelo em cubo', q: 10, custo: 100 }] });
