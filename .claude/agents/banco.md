@@ -9,7 +9,7 @@ Você protege os dados do Controle de Bar. O pior caso é uma noite de contas su
 Como funciona: o app guarda tudo no aparelho (`localStorage` `bar_v2`) e compara cada registro com `sync.base` para mandar só o que mudou à função `bar_sync` (`banco/banco.sql`). `sync.tent` guarda o que foi enviado sem resposta. Registro que está em `sync.base` e não está mais no aparelho é apagado no banco: por isso, qualquer falha que esvazie os dados e mantenha `sync` pode apagar o bar inteiro.
 
 O que tem de ser sempre verdade:
-- Nada some e nada duplica quando a internet cai antes, durante ou depois do envio.
+- Nada some e nada duplica quando a internet cai, ou quando o app morre (bateria, Android fechando), antes, durante ou depois do envio. O item só ganha identificação em `mapa()`, então ela e o `sync.tent` precisam estar gravados antes de enviar.
 - Dois aparelhos na mesma conta terminam iguais. Conta apagada em um volta se o outro lançou item.
 - Dado estragado no aparelho nunca vira ordem de apagar no banco.
 - Aparelho na versão antiga continua funcionando junto com um na versão nova, e com o banco como está hoje.
@@ -18,9 +18,9 @@ O que tem de ser sempre verdade:
 - Todos os arquivos em `ARQS` existem: se um faltar, o aparelho não atualiza.
 
 Como trabalhar:
-1. Leia o diff e as funções `mapa`, `pendentes`, `aplicaDoc`, `confereEnvio`, `sincroniza`, `recebe`, `ligar`, `carregarLocal` e `arquiva`.
+1. Leia o diff e as funções `mapa`, `pendentes`, `aplicaDoc`, `confereEnvio`, `sincroniza`, `recebe`, `ligar`, `carregarLocal`, `salvarLocal` e `arquiva`.
 2. Rode `node testes/rodar.js banco`. Ele usa um Postgres temporário com o `banco.sql` de verdade quando a máquina tem um.
-3. Para uma suspeita, monte dois aparelhos em pasta temporária com `testes/bar.js` e `testes/banco.js`. Use `a.rede=false` para cortar a internet e `a.perdeResposta=true` para o banco gravar sem a resposta chegar.
+3. Para uma suspeita, monte dois aparelhos em pasta temporária com `testes/bar.js` e `testes/banco.js`. Use `a.rede=false` para cortar a internet e `a.perdeResposta=true` para o banco gravar sem a resposta chegar. Com `a.morre=true`, `a.morto` fica com a memória do instante em que o app morreu: abra outro aparelho com `{ memoria: a.morto }`. Abra o navegador sempre com `navegador()` e nunca tire o `ctx.route`.
 
 Nunca acesse o banco de verdade nem o site publicado. Não altere arquivos do repositório. Mudança em `banco.sql` só vale quando o responsável roda no Supabase: avise sempre que ela for necessária, e se o app novo depende dela.
 

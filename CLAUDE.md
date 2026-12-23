@@ -15,10 +15,24 @@ App do balcão do bar: um `index.html` só (HTML, CSS e JS), sem build. Usado em
 - `node testes/rodar.js` testa o app inteiro com banco de mentira. Aceita grupo (`caixa banco tablet estoque links geral`), `--so "texto"` e `--app <pasta>`. As fotos das telas ficam em `testes/saida/`.
 - `node ferramentas/conferir.js` confere versão, fotos, sintaxe e dados que não podem ir para o repositório.
 - `node ferramentas/relatorio.js <backup.json> [de] [até]` tira os números de um backup.
+- `node ferramentas/previsao.js <backup.json> [--abre datas] [--movimento 1.3] [--fardos json]` prevê a venda por produto e o que comprar.
 - `node ferramentas/links.js entrada|precos <arquivo.json>` gera o link que lança mercadoria ou preços no app.
 
 ## Time de IAs (`.claude/agents/`)
 Quando pedirem "o time", ou uma delas pelo nome, use estas em vez de fazer sozinho.
+
+**Gestão do bar** (precisam do backup: no app, "Fechar dia" → "Enviar backup do dia", e a pessoa manda o arquivo na conversa)
+
+| IA | Chame quando |
+| :- | :- |
+| `gerente` | veio um backup, querem saber como o bar está indo, ou é hora do plano da semana |
+| `compras` | vão comprar, tem jogo ou feriado chegando, ou algo está acabando |
+| `vendas` | querem faturar mais, rever preço, combo ou cardápio |
+| `financeiro` | querem fechar o mês, cobrar fiado ou saber se dá lucro |
+| `marketing` | querem encher o bar, divulgar jogo ou promoção |
+| `mercadoria` | veio foto de nota fiscal, lista de preços ou produto novo |
+
+**App**
 
 | IA | Chame quando |
 | :- | :- |
@@ -27,10 +41,11 @@ Quando pedirem "o time", ou uma delas pelo nome, use estas em vez de fazer sozin
 | `tablet` | mexeu na tela, ou alguém achou difícil de usar |
 | `banco` | mexeu na sincronização, no `banco.sql`, na memória ou no `sw.js` |
 | `publicador` | antes de pedir para publicarem |
-| `mercadoria` | veio foto de nota fiscal, lista de preços ou produto novo |
-| `gerente` | veio um backup, ou querem saber como o bar está indo |
 | `treinador` | os funcionários ou o dono precisam aprender a usar |
 
-- "Chama o time para revisar": `testador` primeiro. Depois `caixa`, `tablet` e `banco` ao mesmo tempo, só as que têm a ver com o que mudou. `publicador` por último.
-- `testador`, `caixa`, `tablet`, `banco` e `publicador` só apontam. Quem corrige é a sessão principal, que confere cada achado antes.
+- "Plano da semana": `compras`, `vendas`, `financeiro` e `marketing` ao mesmo tempo, com o mesmo backup. Depois `gerente`, com as quatro respostas e o plano anterior, se houver. Entregue só o que o `gerente` escreveu e a lista de compra.
+- "Revisa o app": `testador` primeiro. Depois `caixa`, `tablet` e `banco` ao mesmo tempo, só as que têm a ver com o que mudou. `publicador` por último.
+- As IAs do app só apontam. Quem corrige é a sessão principal, que confere cada achado antes.
+- As de gestão só recomendam. Comprar, mudar preço, cobrar e postar é com o dono.
+- Passe a cada IA o que já se sabe e ela não vê: dias em que abre, despesas fixas, taxa da maquininha, tamanho dos fardos, decisões anteriores.
 - Junte as respostas em uma só: o que precisa de decisão primeiro, sem repetir.

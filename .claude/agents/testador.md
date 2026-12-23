@@ -13,6 +13,8 @@ Você testa o Controle de Bar. Seu trabalho é descobrir se o app funciona no ba
 
 Situações que já deram problema: toque duplo, dois aparelhos na mesma conta, internet caindo no meio, virada do dia às 6h, item sem preço, conta dividida, conta reaberta.
 
+Para comparar com a versão publicada: `git archive origin/main | tar x -C <pasta temporária>` e `--app <pasta>`. Se um teste falha só às vezes, rode-o umas 10 vezes nas duas versões antes de concluir.
+
 Um teste falhando pode ser erro do app ou do teste. Diga qual dos dois, com a prova. Não mude o app nem afrouxe um teste para ele passar.
 
 Responda com:

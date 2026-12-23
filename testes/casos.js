@@ -105,6 +105,20 @@ caso('caixa', 'gaveta: troco + dinheiro - retiradas', async ({ novo }) => {
   await a.toque('#rBody .gok'); const cx = await a.ve(() => fechDe(hoje()).cx); A.equal(cx.esp, 97.5); A.equal(cx.cont, 97.5);
 });
 
+caso('caixa', 'troco é sobre o que está sendo pago agora, não sobre a conta toda', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Troco'); await a.lanca('Original', 2); await a.fechar();
+  const troco = async v => { await a.p.fill('#fDeu', v); return (await a.p.textContent('#fTr')).replace(/\s/g, ' '); };
+  A.equal(await troco('50'), 'Troco R$ 14,00'); A.equal(await troco('30'), 'Falta R$ 6,00');
+  await a.toque('[data-x="parte"]'); await a.toque('#fechar [data-n="2"]'); A.equal(await troco('20'), 'Troco R$ 2,00');
+  await a.toque('[data-x="valor"]'); await a.p.fill('#fV', '20'); A.equal(await troco('50'), 'Troco R$ 30,00'); await a.paga('pix');
+  await a.toque('[data-x="volta"]'); A.equal(await troco('20'), 'Troco R$ 4,00');
+});
+caso('caixa', 'total devendo desconta o que já foi pago, na tela e no WhatsApp', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Nico'); await a.lanca('Original'); await a.fechar(); await a.toque('[data-x="parte"]'); await a.p.fill('#fV', '5'); await a.paga('pix');
+  await a.toque('[data-x="volta"]'); await a.toque('#fechar [data-f="dev"]'); await a.passa(500); await a.toque('#bResumo');
+  A.match(await a.p.textContent('#rBody'), /Total devendo \(todos os dias\)R\$ 13,00/); A.match(decodeURIComponent(await a.p.getAttribute('#rZap', 'href')), /Total devendo: R\$ 13,00/);
+});
+
 /* ===== estoque ===== */
 caso('estoque', 'compra, venda e contagem batem', async ({ novo }) => {
   const a = await novo(); await a.precos(P); const id = await a.ve(() => produtos.find(p => p.nome === 'Original').id);
@@ -119,6 +133,16 @@ caso('estoque', 'custo digitado com ponto (120.50) não vira 12050', async ({ no
   await a.toque('#bDono'); await a.toque('[data-aba="estoque"]'); await a.toque('#eCompra'); await a.p.fill('#cQ', '10'); await a.p.fill('#cV', '120.50'); await a.toque('#cOk');
   A.equal(await a.ve(() => mov[0].custo), 120.5);
 }, { desde: 23 });
+
+caso('estoque', 'previsão de compra: conta certa, sem inventar o que não sabe', async () => {
+  const { preve } = require('../ferramentas/previsao');
+  const dias = ['2026-12-04', '2026-12-05', '2026-12-11', '2026-12-12', '2026-12-18', '2026-12-19'].map((dia, i) => ({ dia, qtd: { Original: i % 2 ? 40 : 20, Raro: i === 0 ? 1 : 0 } }));
+  const r = preve({ hoje: '2026-12-20', dias, produtos: [{ nome: 'Original', tem: 30, min: 0, custo: 10 }, { nome: 'Raro', tem: null, min: 0, custo: null }, { nome: 'Parado', tem: 12, min: 0, custo: 5 }] }, { aberturas: ['2026-12-25', '2026-12-26'], fardos: { Original: 24 } });
+  const o = r.comprar.find(x => x.nome === 'Original'); A.ok(o.previsto > 50 && o.previsto < 70, 'previsto ' + o.previsto); A.equal(o.comprar % 24, 0); A.ok(o.comprar >= o.previsto - 30); A.equal(o.valor, o.comprar * 10);
+  A.equal(o.acaba_em, '2026-12-26'); // sexta sai menos que as 30, sábado não dá
+  A.deepEqual(r.sem_contagem.map(x => x.nome), ['Raro']); A.ok(!r.comprar.some(x => x.nome === 'Raro')); A.deepEqual(r.parados.map(x => x.nome), ['Parado']);
+  A.throws(() => preve({ hoje: '2026-12-20', dias: dias.slice(0, 2), produtos: [] }, {}), /poucos dias/);
+});
 
 /* ===== links (o que a IA "mercadoria" gera) ===== */
 caso('links', 'link de nota só entra no estoque depois do Confirmar', async ({ novo }) => {
@@ -140,7 +164,7 @@ caso('links', 'nota que não soma certo é recusada', async () => {
 
 /* ===== banco (dois aparelhos) ===== */
 caso('banco', 'dois aparelhos lançam na mesma conta ao mesmo tempo', async ({ novo }) => {
-  const a = await novo(); await a.precos(P); await a.abre('Mesa 1'); await a.lanca('Original'); await a.sinc();
+  const a = await novo(); await a.precos(P); await a.sinc(); await a.abre('Mesa 1'); await a.lanca('Original'); await a.sinc();
   const b = await novo(); await b.sinc(); await b.toque('#folha .linha'); await b.passa(500);
   await a.lanca('Coxinha'); await b.lanca('Coca-Cola'); for (const x of [a, b, a]) await x.sinc();
   const [x, y] = [await a.conta('Mesa 1'), await b.conta('Mesa 1')]; A.equal(x.itens.length, 3); A.equal(x.total, 35.5); A.equal(y.total, 35.5);
@@ -151,20 +175,25 @@ caso('banco', 'internet cai no meio do envio: nada some nem duplica', async ({ n
   const b = await novo(); await b.sinc(); const c = await b.conta('Queda'); A.deepEqual(c.itens.map(i => i.nome).sort(), ['Coxinha', 'Original']); A.equal((await a.conta('Queda')).itens.length, 2);
 }, online);
 caso('banco', 'conta apagada num aparelho volta se o outro lançou item', async ({ novo }) => {
-  const a = await novo(); await a.precos(P); await a.abre('Volta'); await a.sinc(); const b = await novo(); await b.sinc();
+  const a = await novo(); await a.precos(P); await a.sinc(); await a.abre('Volta'); await a.sinc(); const b = await novo(); await b.sinc();
   b.rede = false; await b.toque('#folha .linha'); await b.passa(500); await b.lanca('Original');
   await a.toque('#bVolta'); await a.sinc(); A.equal(await a.conta('Volta'), undefined);
   b.rede = true; await b.sinc(); await a.sinc(); A.equal((await a.conta('Volta')).total, 18);
 }, online);
 caso('banco', 'os dois cobram a mesma conta: o caixa fica igual nos dois', async ({ novo }) => {
-  const a = await novo(); await a.precos(P); await a.abre('Dois'); await a.lanca('Original'); await a.toque('#bVolta'); await a.sinc(); const b = await novo(); await b.sinc();
+  const a = await novo(); await a.precos(P); await a.sinc(); await a.abre('Dois'); await a.lanca('Original'); await a.toque('#bVolta'); await a.sinc(); const b = await novo(); await b.sinc();
   b.rede = false; await b.toque('#folha .linha'); await b.passa(500); await b.fechar(); await b.paga('dinheiro');
   await a.passa(500); await a.toque('#folha .linha'); await a.passa(500); await a.fechar(); await a.paga('pix'); await a.sinc();
   b.rede = true; for (const x of [b, a, b]) await x.sinc();
   const [x, y] = [await a.dia(), await b.dia()]; A.deepEqual(x, y); A.equal(x.rec, 18);
 }, online);
+caso('banco', 'app morre antes da resposta: o item não entra duas vezes', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.sinc(); await a.abre('Bateria'); await a.sinc(); a.morre = true; await a.lanca('Original'); await a.ve(() => { sincroniza(); });
+  await a.p.waitForFunction(() => !rodando && falhas > 0, null, { polling: 50 });
+  const b = await novo({ memoria: a.morto }); await b.sinc(); A.deepEqual((await b.conta('Bateria')).itens.map(i => i.nome), ['Original']);
+}, online);
 caso('banco', 'memória estragada não apaga o banco', async ({ novo }) => {
-  const a = await novo(); await a.precos(P); await a.abre('Fica'); await a.lanca('Original'); await a.toque('#bVolta'); await a.sinc();
+  const a = await novo(); await a.precos(P); await a.sinc(); await a.abre('Fica'); await a.lanca('Original'); await a.toque('#bVolta'); await a.sinc();
   await a.ve(() => { const s = JSON.parse(localStorage.getItem('bar_v2')); s.contas = [null]; localStorage.setItem('bar_v2', JSON.stringify(s)); });
   await a.p.reload(); await a.passa(16000); await a.sinc();
   const b = await novo(); await b.sinc(); A.equal((await b.conta('Fica')).total, 18); A.equal((await a.conta('Fica')).total, 18);

@@ -10,6 +10,8 @@ Você cuida de como o Controle de Bar aparece e responde no tablet de 10". Quem 
 2. Abra as fotos com Read e olhe de verdade. O teste só mede tamanho e se cabe; o resto depende de você.
 3. Para telas que o teste não fotografa (Preços, Área do dono, dividir conta, nome repetido), tire as fotos com um roteiro em pasta temporária, usando `aparelho()` de `testes/bar.js`.
 
+As fotos do teste usam conta pequena. Monte também conta com 14 produtos diferentes, categoria aberta e busca. O teclado não abre na simulação: imite com a tela de 1280x440. Use `novo`/`aparelho` com `solto: true`, para o app não procurar o banco.
+
 O que olhar:
 - Lançar um item em até 3 toques, sem rolar a tela no caso comum.
 - O botão de dinheiro longe do botão de cancelar, e o que é perigoso pedindo confirmação.

@@ -10,6 +10,8 @@ const SOLTO = 'https://bar.invalid/'; // outro endereço: o app não se liga soz
 const TIPO = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const TABLET = { width: 1280, height: 800 };
 
+// O navegador sai por um endereço que não existe: mesmo se um roteiro soltar o bloqueio de rede, nada chega ao banco do bar.
+const navegador = () => chromium.launch({ proxy: { server: 'http://127.0.0.1:9', bypass: '<-loopback>' } });
 const versao = app => +(fs.readFileSync(path.join(app, 'sw.js'), 'utf8').match(/controle-bar-v(\d+)/) || [])[1] || 0;
 
 /* aparelho: um tablet ou celular, com memória própria
@@ -33,6 +35,7 @@ async function aparelho(nav, app, banco, opc = {}) {
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (req.method() === 'OPTIONS') return rota.fulfill({ status: 204, headers: cors });
       const j = await banco.rpc(req.postDataJSON());
+      if (a.morre) { a.morto = await p.evaluate(() => ({ ...localStorage })); a.rede = false; return rota.abort('connectionreset'); } // o app morre antes da resposta: "morto" é o que ficou gravado
       if (a.perdeResposta) return rota.abort('connectionreset'); // o banco gravou, mas a resposta não chegou
       return rota.fulfill({ json: j, headers: cors });
     }
@@ -67,4 +70,4 @@ async function aparelho(nav, app, banco, opc = {}) {
   a.dia = d => p.evaluate(d => { const t = diaTot(d || hoje()); return { ...t, rec: recT(t) }; }, d);
   return a;
 }
-module.exports = { chromium, aparelho, versao, SITE, SOLTO, TABLET };
+module.exports = { navegador, aparelho, versao, SITE, SOLTO, TABLET };

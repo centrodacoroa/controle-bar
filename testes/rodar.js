@@ -5,7 +5,7 @@
 //   node testes/rodar.js --so "fiado"     só os que têm esse texto no nome
 //   --app <pasta>        testa outra cópia do app        --banco memoria|postgres   (padrão: postgres se houver)
 const path = require('path'), fs = require('fs');
-const { chromium, aparelho, versao } = require('./bar'), B = require('./banco');
+const { navegador, aparelho, versao } = require('./bar'), B = require('./banco');
 const arg = process.argv.slice(2), opc = n => { const i = arg.indexOf(n); return i < 0 ? null : arg.splice(i, 2)[1]; };
 const app = path.resolve(opc('--app') || path.join(__dirname, '..')), so = opc('--so'), qual = opc('--banco') || (B.pastaPostgres() ? 'postgres' : 'memoria');
 const saida = path.join(__dirname, 'saida');
@@ -18,12 +18,15 @@ const saida = path.join(__dirname, 'saida');
   if (!fila.length) { console.error('Nenhum teste com esse nome.'); process.exit(2); }
   fs.mkdirSync(saida, { recursive: true });
   console.log(`App v${v} em ${app} · banco de teste: ${qual}\n`);
-  const nav = await chromium.launch(); let ok = 0, pulou = 0; const falhas = [];
+  const bancos = new Set(); // interrompido no meio: não deixa Postgres ligado para trás
+  for (const s of ['SIGINT', 'SIGTERM']) process.once(s, async () => { for (const b of bancos) await b.fecha(); process.exit(130); });
+  const nav = await navegador(); let ok = 0, pulou = 0; const falhas = [];
   const um = async t => {
     if (t.desde && v < t.desde) { pulou++; console.log(`– [${t.grupo}] ${t.nome} (só a partir da v${t.desde})`); return; }
     const abertos = []; let banco = null;
     try {
       if (t.banco) banco = qual === 'postgres' ? await B.postgres(path.join(app, 'banco/banco.sql')) : B.memoria();
+      if (banco) bancos.add(banco);
       const novo = async o => { const a = await aparelho(nav, app, banco, { solto: !t.banco, ...o }); abertos.push(a); return a; };
       await t.f({ novo, banco, saida, app });
       for (const a of abertos) {
@@ -33,7 +36,7 @@ const saida = path.join(__dirname, 'saida');
       ok++; console.log(`✓ [${t.grupo}] ${t.nome}`);
     } catch (e) { falhas.push(t.nome); console.log(`✗ [${t.grupo}] ${t.nome}\n    ${String(e.message).split('\n').slice(0, 12).join('\n    ')}`); }
     for (const a of abertos) await a.ctx.close().catch(() => {});
-    if (banco) await banco.fecha();
+    if (banco) { bancos.delete(banco); await banco.fecha(); }
   };
   // alguns ao mesmo tempo: cada teste tem memória e banco próprios
   await Promise.all(Array.from({ length: Math.min(4, require('os').cpus().length) }, async () => { while (fila.length) await um(fila.shift()); }));

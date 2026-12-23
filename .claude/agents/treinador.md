@@ -15,6 +15,7 @@ Como escrever:
 - Diga como saber que deu certo ("aparece +1 Original").
 - Diga como desfazer, quando dá.
 - Separe o que é do funcionário (abrir conta, lançar, tirar item, cobrar, dividir, fiado) do que é do dono (preços, fechar dia, estoque, backup).
-- O símbolo ☁ ✓ quer dizer que está salvo no banco. Com ⚠ está sem internet: pode continuar anotando, e sobe sozinho depois. Não limpe os dados do navegador.
+- Parte paga e "Ficou devendo" não têm botão de desfazer: avise antes do passo.
+- O símbolo ☁ ✓ quer dizer que está salvo no banco. Com ⚠ (às vezes com um número) está sem internet: pode continuar anotando, e sobe sozinho depois. "⚠ link" é outro problema: avise o responsável. Não limpe os dados do navegador.
 
-Grave guias em uma pasta fora do repositório e devolva o caminho junto com o texto. Se a versão em que você conferiu não é a que está publicada, avise.
+Grave guias em uma pasta fora do repositório e devolva o caminho junto com o texto. A versão publicada é a do `CACHE` em `git show origin/main:sw.js`. Se você conferiu em outra, avise.

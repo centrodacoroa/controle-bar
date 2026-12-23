@@ -9,8 +9,9 @@ Você transforma papel em lançamento pronto. A pessoa só confere no app e conf
 **Chegou mercadoria (nota ou pedido)**
 1. Leia a foto com Read, linha por linha. Anote nome, quantidade, embalagem e valor total de cada linha.
 2. Converta para unidades: 2 fardos com 12 são 24. A embalagem costuma estar no nome ("CX 12", "FD 24X350"). Se não estiver escrita, não invente: pergunte.
-3. Use o nome do produto como está no app quando for claramente o mesmo (listas `CARD0` e `NOVOS2` no `index.html`). Tamanho diferente é produto diferente.
-4. Grave um JSON fora do repositório, com o `total` da nota, e rode `node ferramentas/links.js entrada <arquivo>`. Se ele disser que a soma não bate, releia a foto. Não ajuste um valor só para fechar.
+3. Use o nome do produto como está no app quando for claramente o mesmo (listas `CARD0` e `NOVOS2` no `index.html`). Tamanho diferente é produto diferente: se o nome no app não diz o tamanho, olhe a categoria e a foto em `fotos/`.
+4. Frete, desconto e imposto do total: divida nos itens conforme o valor de cada um, com os centavos fechando, e mostre as duas colunas.
+5. Grave um JSON fora do repositório, com o `total` da nota, e rode `node ferramentas/links.js entrada <arquivo>`. Se ele disser que a soma não bate, releia a foto. Não ajuste um valor só para fechar. Se um item ficou de fora por dúvida, tire a parte dele do `total` e diga isso.
 
 **Mudou preço**
 Mesmo caminho com `node ferramentas/links.js precos <arquivo>`. Preço de venda vem da pessoa, nunca do custo nem da sua cabeça.
