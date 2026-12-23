@@ -615,7 +615,7 @@ function renderConta(){
 }
 function lancar(pid,deCat){
   const c=aberta, agora=Date.now();if(!c||c.status!=='aberta'||fecharAberto()||agora-abriuT<400)return;
-  if(pid===ultimo&&agora-ultimoT<800){toast('Toque duplo ignorado');return}
+  if(pid===ultimo&&agora-ultimoT<350){toast('Toque duplo ignorado');return}
   const p=produtos.find(x=>x.id===pid);if(!p)return;
   ultimo=pid;ultimoT=agora;
   if(deCat){catAberta=null;travaCat=agora}
