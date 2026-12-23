@@ -20,6 +20,14 @@ caso('geral', 'toque duplo no produto lança só 1', async ({ novo }) => {
   await a.ve(() => { document.querySelector('#pRes [data-p]').click(); document.querySelector('#pRes [data-p], .prod[data-p]') && lancar(ultimo, false); });
   A.equal((await a.conta('Ana')).itens.length, 1);
 });
+caso('geral', '4 toques rápidos na mesma cerveja lançam 4, tremida no dedo lança 1', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Rápido');
+  // o relógio do teste fica parado, para o intervalo entre os toques ser exato
+  const n = await a.ve(() => { const real = Date.now, id = produtos.find(p => p.nome === 'Original').id; let t = real() + 5000; Date.now = () => t;
+    const toca = ms => { t += ms; document.querySelector(`#sBody [data-p="${id}"]`).click(); return aberta.itens.length; };
+    const r = [toca(0), toca(400), toca(400), toca(400), toca(150)]; Date.now = real; return r; });
+  A.deepEqual(n, [1, 2, 3, 4, 4]);
+}, { desde: 24 });
 caso('geral', 'nome repetido pergunta antes de abrir outra conta', async ({ novo }) => {
   const a = await novo(); await a.precos(P); await a.abre('José'); await a.lanca('Coxinha'); await a.toque('#bVolta'); await a.passa(500);
   await a.p.fill('#nome', 'jose'); await a.p.press('#nome', 'Enter');
