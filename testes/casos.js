@@ -5,6 +5,17 @@ const online = { banco: true };
 const P = { Original: 18, 'Coca-Cola': 10, Coxinha: 7.5 };
 const links = (tipo, dados, app) => execFileSync(process.execPath, [path.join(__dirname, '../ferramentas/links.js'), tipo, '-'], { input: JSON.stringify(dados), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 
+/* backup: o texto do arquivo, a restauração pela tela e um retrato do que está no aparelho */
+const copia = a => a.ve(() => (mapa(), JSON.stringify({ app: 'controle-bar', versao: 5, gerado: new Date().toISOString(), ...estado() }))); // mapa(): dá código a cada item, como ao enviar para o banco
+const restaura = async (a, texto) => {
+  if (!await a.p.isVisible('#dArq, #dRest')) { await a.toque('#bDono'); await a.toque('[data-aba="produtos"]'); }
+  await a.ve(() => { window._fim = 0; const r = restaurar; if (!r.vigia) { restaurar = async f => { await r(f); window._fim = 1; }; restaurar.vigia = 1; } });
+  await a.p.setInputFiles('#dArq', { name: 'bar-backup.txt', mimeType: 'text/plain', buffer: Buffer.from(texto) });
+  await a.p.waitForFunction(() => window._fim, null, { polling: 50 });
+};
+const foto = () => { const m = mapa(); return Object.fromEntries(Object.keys(m).sort().map(k => [k, canon(m[k])])); };
+const dias = async (a, n) => { for (let i = 0; i < n; i++) await a.passa(864e5); };
+
 /* ===== geral ===== */
 caso('geral', 'item lançado em no máximo 3 toques', async ({ novo }) => {
   const a = await novo(); await a.precos(P); await a.abre('João'); await a.toque('#bVolta'); await a.passa(500);
@@ -41,11 +52,23 @@ caso('geral', 'nome com código não vira código na tela', async ({ novo }) => 
 });
 caso('geral', 'backup restaurado em outro aparelho fica igual', async ({ novo }) => {
   const a = await novo(); await a.precos(P); await a.abre('Bia'); await a.lanca('Original', 2); await a.fechar(); await a.paga('pix');
+  await a.ve(() => { clientes.push({ id: 'k1', nome: 'Bia', tel: '21999990000', t: 1 }); mov.push({ id: 'm1', tipo: 'compra', p: produtos.find(p => p.nome === 'Original').id, q: 24, t: 1 }); guardaFech(hoje(), { tot: diaTot(hoje()), cx: { troco: 50, esp: 50, cont: 50, t: 1 } }); mapa(); });
   const [d] = await Promise.all([a.p.waitForEvent('download'), a.ve(() => { delete Navigator.prototype.canShare; enviarBackup(); })]);
-  const arq = await d.path(), b = await novo(); await b.toque('#bDono'); await b.toque('[data-aba="produtos"]');
-  await b.p.setInputFiles('#dArq', arq); await b.p.waitForFunction(() => contas.length === 1, null, { polling: 50 });
-  A.deepEqual(await b.dia(), await a.dia()); A.equal((await b.dia()).pix, 36);
-});
+  A.match(d.suggestedFilename(), /^bar-backup-2027-01-05\.txt$/); A.match(await a.ve(() => ultimoBk()), /só neste aparelho/);
+  const b = await novo(); await restaura(b, require('fs').readFileSync(await d.path(), 'utf8'));
+  A.deepEqual(await b.ve(foto), await a.ve(foto)); A.equal((await b.dia()).pix, 36);
+  await restaura(b, await copia(a)); A.match(await b.p.textContent('#toast'), /Já está tudo aqui/); A.equal(await b.ve(() => contas.length), 1);
+}, { desde: 27 });
+caso('geral', 'backup vai para o WhatsApp como .txt (o Chrome recusa .json)', async ({ novo }) => {
+  const a = await novo(); const r = await a.ve(async () => { let f; Navigator.prototype.canShare = () => true; Navigator.prototype.share = async o => { f = o.files[0]; }; await enviarBackup(); return [f.name, f.type, JSON.parse(await f.text()).app, ultimoBk()]; });
+  A.equal(r[0], 'bar-backup-2027-01-05.txt'); A.deepEqual(r.slice(1, 3), ['text/plain', 'controle-bar']); A.doesNotMatch(r[3], /só neste/);
+}, { desde: 27 });
+caso('geral', 'arquivo errado ou estragado não muda nada', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Fica'); await a.lanca('Original'); await a.toque('#bVolta'); const antes = await a.ve(foto);
+  for (const t of ['oi', '{}', 'null', '{"app":"controle-bar"}']) { await restaura(a, t); A.match(await a.p.textContent('#toast'), /não é um backup/); }
+  await restaura(a, JSON.stringify({ app: 'controle-bar', contas: [null, 5, { id: '"><img src=x onerror=window.furou=1>', dia: '2027-01-04', itens: [] }, { id: 'x1', dia: 'ontem', itens: 3 }], produtos: [null, { id: 'a b', nome: 'X' }], cats: [null], fech: [null, { dia: 'z' }], clientes: [7], mov: [null], arq: { ids: 3, vend: [1] } }));
+  A.deepEqual(await a.ve(foto), antes); A.equal(await a.ve(() => window.furou), undefined);
+}, { desde: 27 });
 caso('geral', 'abre sem internet com tudo que estava anotado', async ({ novo }) => {
   const a = await novo({ sw: true, semRelogio: true });
   await a.ve(async () => { const p = produtos.find(p => p.nome === 'Original'); p.preco = 18; const n = Date.now(); contas.push({ id: 'c1', nome: 'Léo', dia: hoje(), status: 'aberta', t: n, abertaEm: n, itens: [{ p: p.id, nome: p.nome, preco: 18, t: n }] }); salvar(); await navigator.serviceWorker.ready; });
@@ -211,6 +234,46 @@ caso('banco', 'chave errada não lê nem grava nada', async ({ banco }) => {
   A.deepEqual((await banco.rpc({ p_chave: 'aberto-centro-da-coroa', p_desde: 0, p_ops: [] })).docs, []);
   if (banco.consulta) for (const t of ['bares', 'docs', 'antigos']) await A.rejects(banco.consulta(`set role anon; select * from bar.${t};`), /permission denied/);
 }, online);
+
+caso('banco', 'restaurar não apaga o que foi vendido depois do backup e traz de volta a conta que sumiu', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.sinc();
+  for (const n of ['Sumiu', 'Pagou']) { await a.abre(n); await a.lanca('Original'); await a.toque('#bVolta'); await a.passa(500); }
+  await a.sinc(); const t = await copia(a), b = await novo(); await b.sinc();
+  await a.ve(() => { contas = contas.filter(c => c.nome !== 'Sumiu'); salvar(); }); await a.precos({ Original: 20 });
+  await a.toque('#folha .linha'); await a.passa(500); await a.fechar(); await a.paga('pix'); await a.abre('Depois'); await a.lanca('Coxinha'); await a.toque('#bVolta'); await a.sinc(); await b.sinc();
+  A.equal(await b.conta('Sumiu'), undefined);
+  a.avisos.length = 0; await restaura(a, t); A.match(a.avisos.join(), /1 conta\(s\): Sumiu/); A.doesNotMatch(a.avisos.join(), /Pagou|Depois/);
+  await a.sinc(); await b.sinc();
+  for (const x of [a, b]) { A.equal((await x.conta('Sumiu')).total, 18); A.equal((await x.conta('Pagou')).status, 'paga'); A.equal((await x.conta('Depois')).total, 7.5); A.equal(await x.ve(() => produtos.find(p => p.nome === 'Original').preco), 20); }
+  A.deepEqual(await a.ve(foto), await b.ve(foto));
+}, { ...online, desde: 27 });
+caso('banco', 'banco perdido: tablet novo + backup recupera tudo e manda para os outros', async ({ novo }) => {
+  const a = await novo({ solto: true }); await a.precos(P); await a.abre('Fiado'); await a.lanca('Original'); await a.fechar(); await a.toque('#fechar [data-f="dev"]'); await a.passa(500);
+  await a.abre('Aberta'); await a.lanca('Coxinha', 2); await a.toque('#bVolta'); await a.ve(() => { produtos = produtos.filter(p => p.nome !== 'Praya'); clientes.push({ id: 'k1', nome: 'Fiado', tel: '21999990000', t: 1 }); produtos.push({ id: 'meu1', e: '', nome: 'Caldo', preco: 15, cat: 'porcao' }); salvar(); });
+  const t = await copia(a), b = await novo(); await b.sinc(); await restaura(b, t); await b.sinc();
+  const c = await novo(); await c.sinc(); A.deepEqual(await b.ve(foto), await a.ve(foto)); A.deepEqual(await c.ve(foto), await a.ve(foto));
+}, { ...online, desde: 27 });
+caso('banco', 'tablet quebrou: outro aparelho abre com tudo que já tinha subido', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.sinc(); await a.abre('Mesa 7'); await a.lanca('Original', 2); await a.sinc(); a.rede = false;
+  const b = await novo(); await b.sinc(); A.equal((await b.conta('Mesa 7')).total, 36); await b.toque('#folha .linha'); await b.passa(500); await b.lanca('Coxinha'); await b.sinc();
+  await a.lanca('Coca-Cola'); a.rede = true; await a.sinc(); await b.sinc(); for (const x of [a, b]) A.equal((await x.conta('Mesa 7')).total, 53.5); // o quebrado voltou: junta sem repetir
+}, online);
+caso('banco', 'restaurar sem internet não muda nada; movimento que só o backup tem entra na conta certa', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.sinc(); await a.abre('Queda'); await a.lanca('Original'); await a.sinc(); const b = await novo(); await b.sinc();
+  a.rede = false; await a.lanca('Coxinha'); const t = await copia(a); // o tablet morreu sem mandar a coxinha
+  b.rede = false; const antes = await b.ve(foto); await restaura(b, t); A.deepEqual(await b.ve(foto), antes); A.match(await b.p.textContent('#toast'), /nada mudou/);
+  b.rede = true; await restaura(b, t); await b.sinc(); A.equal((await b.conta('Queda')).total, 25.5);
+  a.rede = true; await a.sinc(); await b.sinc(); A.equal((await a.conta('Queda')).itens.length, 2); A.equal((await b.conta('Queda')).itens.length, 2);
+}, { ...online, desde: 27 });
+caso('banco', 'restaurar depois de arquivar: total do dia fica e o banco não perde conta', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Velha'); await a.lanca('Original'); await a.fechar(); await a.paga('pix'); await a.sinc();
+  await dias(a, 1); await a.sinc(); const t1 = await copia(a); await dias(a, 41); await a.sinc(); await a.ve(() => { arquiva(true); }); await a.sinc(); const t2 = await copia(a);
+  const pix = x => x.ve(() => [contas.length, totDe('2027-01-05').pix]); A.deepEqual(await pix(a), [0, 18]);
+  for (const t of [t1, t2]) { await restaura(a, t); await a.sinc(); A.deepEqual(await pix(a), [0, 18]); }
+  const b = await novo(); await b.sinc(); await restaura(b, t2); await b.sinc(); A.deepEqual(await pix(b), [1, 18]); // aqui a conta ainda está no aparelho: o backup sem ela não pode apagar do banco
+  const c = await novo(); await c.sinc(); A.equal((await c.conta('Velha')).total, 18);
+  const d = await novo({ solto: true }); await restaura(d, t2); A.deepEqual(await pix(d), [0, 18]);
+}, { ...online, desde: 27 });
 
 /* ===== tablet ===== */
 for (const [nome, tela] of [['deitado', { width: 1280, height: 800 }], ['deitado com barra', { width: 1280, height: 640 }], ['em pé', { width: 800, height: 1280 }], ['celular', { width: 390, height: 800 }]])

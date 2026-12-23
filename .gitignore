@@ -2,4 +2,5 @@ node_modules/
 testes/saida/
 # o repositório é público: backup do bar tem nome, celular e dívida de cliente
 *backup*.json
+*backup*.txt
 bar_v2*.json

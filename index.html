@@ -797,41 +797,101 @@ function renderProdutos(){
   B.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{const p=produtos.find(x=>x.id===b.dataset.fp);if(!p)return;p.foto=fotoPadrao(p.nome);salvar();toast('Foto do app de volta');renderDono()});
   if(focoDono){const f=B.querySelector(focoDono);focoDono=null;if(f){f.scrollIntoView({block:'center'});f.focus();f.select()}}
   $('#dBody').insertAdjacentHTML('beforeend',`<h3 style="margin:22px 0 6px;font-size:14px;color:#888;text-transform:uppercase">Segurança dos dados</h3>
-   <p style="color:#666;font-size:14px;margin:0 0 8px">Último backup enviado: <b>${ultimoBk()||'nunca'}</b>. Guarde o arquivo no WhatsApp ou no Drive: se o celular sumir, é com ele que se recupera tudo.</p>
+   <p style="color:#666;font-size:14px;margin:0 0 8px">Último backup: <b>${esc(ultimoBk()||'nunca')}</b>. Se o aparelho quebrar, abra o app em outro: o que já subiu aparece sozinho. O backup é a reserva: guarde o arquivo no WhatsApp ou no Drive. Restaurar só traz o que falta, não apaga nada.</p>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <button class="btn b4" id="dBk">Enviar backup</button>
     <button class="btn b1" id="dRest">Restaurar backup</button>
     ${PIN_ATIVO?'<button class="btn b1" id="dPin" style="grid-column:1/3">Trocar PIN</button>':''}</div>
-   <input type="file" id="dArq" accept=".json,application/json" style="display:none">`);
+   <input type="file" id="dArq" style="display:none">`);
   $('#dBk').onclick=enviarBackup;
   $('#dRest').onclick=()=>$('#dArq').click();
-  $('#dArq').onchange=e=>{const f=e.target.files[0];if(f)restaurar(f)};
+  $('#dArq').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restaurar(f)};
   if($('#dPin'))$('#dPin').onclick=()=>{try{localStorage.removeItem(PINK)}catch(e){}pedirPin()};
 }
 
-/* ----- backup: arquivo .json com tudo (produtos + histórico completo) ----- */
+/* ----- backup: arquivo de texto (JSON dentro) com tudo o que está no aparelho; conta arquivada vai só nos totais do dia -----
+ É .txt porque o Chrome não deixa compartilhar .json: o arquivo ficaria só no próprio tablet. */
 const BKK='bar_ultimo_backup';
 const ultimoBk=()=>{try{return localStorage.getItem(BKK)}catch(e){return null}};
 async function enviarBackup(){
-  const nome='bar-backup-'+hoje()+'.json';
+  const nome='bar-backup-'+hoje()+'.txt';
   const txt=JSON.stringify({app:'controle-bar',versao:5,gerado:new Date().toISOString(),...estado()});
-  const arq=new File([txt],nome,{type:'application/json'});
-  const marca=()=>{try{localStorage.setItem(BKK,new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}catch(e){}if($('#dono').classList.contains('on'))renderDono()};
+  const arq=new File([txt],nome,{type:'text/plain'});
+  const marca=obs=>{try{localStorage.setItem(BKK,new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+(obs||''))}catch(e){}if($('#dono').classList.contains('on'))renderDono()};
   try{
     if(navigator.canShare&&navigator.canShare({files:[arq]})){await navigator.share({files:[arq],title:nome});marca();toast('Backup enviado');return}
   }catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(arq);a.download=nome;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),5000);marca();toast('Backup baixado');
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);marca(' (só neste aparelho)');toast('Arquivo salvo só neste aparelho, em Downloads. Mande pelo WhatsApp.',6000);
 }
-function restaurar(f){
-  const r=new FileReader();
-  r.onload=()=>{try{
-    const s=JSON.parse(r.result);if(s.app!=='controle-bar'||!Array.isArray(s.contas))throw 0;
-    if(!confirm(`Restaurar backup de ${new Date(s.gerado).toLocaleString('pt-BR')}?\n${s.contas.length} contas. O que está ${sync.ligado&&chave()?'em TODOS os celulares ligados':'no celular'} agora será substituído.`))return;
-    salvarCopiaSeguranca();
-    aplicar(s);salvar();renderDono();render();toast('Backup restaurado'); // backup antigo (sem categorias) passa pela migração
-  }catch(e){toast('Arquivo de backup inválido')}};
-  r.readAsText(f);
+/* lê o arquivo sem mexer no que está no app: passa pela migração (backup antigo) e pela mesma limpeza do que vem do banco */
+function leBackup(s){
+  const antes=[produtos,cats,contas,mov,fech,arq,clientes,fotosV,cardV], ob=l=>(Array.isArray(l)?l:[]).filter(x=>x&&typeof x==='object');
+  const vazia=()=>{contas=[];mov=[];fech=[];clientes=[];arq={ids:[],vend:{}}};
+  try{
+    vazia();produtos=[];cats=[];
+    const a=s.arq||{}, vend={};Object.entries(a.vend||{}).forEach(([p,l])=>{if(ID.test(p)&&Array.isArray(l))vend[p]=l.map(t=>+t||0)});
+    aplicar({...s,mov:ob(s.mov),fech:ob(s.fech),clientes:ob(s.clientes),produtos:ob(s.produtos),cats:Array.isArray(s.cats)?ob(s.cats):undefined,
+      arq:{ids:(Array.isArray(a.ids)?a.ids:[]).filter(x=>ID.test(x)),vend},
+      contas:ob(s.contas).filter(c=>/^\d{4}-\d\d-\d\d$/.test(c.dia)).map(c=>({...c,itens:ob(c.itens),hist:c.hist&&ob(c.hist)}))});
+    const m=mapa(), ordem='pkcihm', guardado=arq;vazia();produtos=[];cats=[];arq=guardado;
+    Object.keys(m).sort((x,y)=>ordem.indexOf(x[0])-ordem.indexOf(y[0])).forEach(k=>aplicaDoc(k,m[k]));acertaCats();
+    return {produtos,cats,contas,mov,fech,arq,clientes};
+  }finally{[produtos,cats,contas,mov,fech,arq,clientes,fotosV,cardV]=antes}
+}
+/* o que o backup traz. Aparelho vazio: fica igual ao backup. Com dados: só entra o que falta, e nada daqui é apagado.
+ falta = linhas para a pergunta; faz() aplica. */
+function planoBackup(b){
+  if(!contas.length&&!mov.length&&!clientes.length&&!fech.length&&!arq.ids.length&&!produtos.some(p=>p.preco>0))
+    return {falta:[b.contas.length+' conta(s), com produtos, preços, clientes e estoque'],faz(){({produtos,cats,contas,mov,fech,arq,clientes}=b)}};
+  const porId=new Map(produtos.map(p=>[p.id,p])), porNome=new Map(produtos.map(p=>[normal(p.nome),p])), troca={}, nP=[], precos=[];
+  b.produtos.forEach(p=>{const r=porId.get(p.id)||porNome.get(normal(p.nome));if(!r){nP.push(p);return}
+    if(r.id!==p.id)troca[p.id]=r.id;if(!(r.preco>0)&&p.preco>0)precos.push([r,p.preco])});
+  b.contas.forEach(c=>c.itens.forEach(i=>{if(troca[i.p])i.p=troca[i.p]}));b.mov.forEach(m=>{if(troca[m.p])m.p=troca[m.p]});
+  const aqui=new Map(contas.map(c=>[c.id,c])), ax=new Set(arq.ids);
+  const nC=b.contas.filter(c=>!aqui.has(c.id)&&!ax.has(c.id)), mais=b.contas.filter(c=>aqui.has(c.id)&&ativ(c)>ativ(aqui.get(c.id))); // mais: o backup tem movimento que não chegou aqui
+  const levaArq=!ax.size&&b.arq.ids.length&&!b.arq.ids.some(id=>aqui.has(id));
+  const idM=new Set(mov.map(m=>m.id)), nM=b.mov.filter(m=>!idM.has(m.id));
+  const idK=new Set(clientes.map(x=>x.id)), nK=b.clientes.filter(x=>!idK.has(x.id)&&(x.junto||!cliDe(x.nome)));
+  const tels=b.clientes.filter(x=>x.tel&&!x.junto).map(x=>[clientes.find(y=>y.id===x.id)||cliDe(x.nome),x.tel]).filter(([y])=>y&&!y.junto&&!y.tel);
+  const nF=[], cxs=[];b.fech.forEach(f=>{const g=fechDe(f.dia);if(!g){nF.push(f);return}
+    if(f.cx&&!g.cx)cxs.push([g,f.cx]);
+    if(levaArq&&f.arq&&!g.arq&&f.tot&&!diaTot(f.dia).n)cxs.push([g,null,f.tot])}); // as contas desse dia só existem nos totais do backup
+  const nCat=b.cats.filter(c=>!cats.some(k=>k.id===c.id)&&nP.some(p=>p.cat===c.id)), falta=[];
+  const nomes=l=>': '+l.slice(0,6).map(c=>c.nome+' ('+dbr(c.dia)+')').join(', ')+(l.length>6?'…':'');
+  if(nC.length)falta.push(nC.length+' conta(s)'+nomes(nC));
+  if(mais.length)falta.push('movimento em '+mais.length+' conta(s)'+nomes(mais));
+  if(nP.length)falta.push(nP.length+' produto(s)');if(precos.length)falta.push(precos.length+' preço(s) em branco aqui');
+  if(nK.length||tels.length)falta.push((nK.length+tels.length)+' cliente(s) ou celular(es)');if(nM.length)falta.push(nM.length+' lançamento(s) de estoque');
+  if(nF.length||cxs.length||levaArq)falta.push('fechamento de dias anteriores');
+  return {falta,faz(){
+    cats.push(...nCat);produtos.push(...nP);precos.forEach(([p,v])=>{p.preco=v});mov.push(...nM);clientes.push(...nK);tels.forEach(([x,t])=>{x.tel=t});
+    fech.push(...nF);cxs.forEach(([g,cx,tot])=>{if(cx)g.cx=cx;if(tot){g.tot=tot;g.arq=1}});if(levaArq)arq=b.arq;
+    const ch=x=>x.u||x.t+':'+(x.p||x.k), junta=(l,o)=>{const tem=new Set(l.map(ch));o.forEach(x=>{if(!tem.has(ch(x)))l.push(x)});l.sort((x,y)=>x.t-y.t)};
+    mais.forEach(n=>{const c=aqui.get(n.id);junta(c.itens,n.itens);if(n.hist){c.hist=c.hist||[];junta(c.hist,n.hist)}
+      CAB.forEach(k=>{if(n[k]===undefined)delete c[k];else c[k]=n[k]});c.t=ativ(c)});
+    contas.push(...nC);
+  }};
+}
+/* antes de comparar, o aparelho precisa ter o que está no banco (senão uma versão velha do backup passaria por cima) */
+async function emDia(){
+  const espera=async()=>{while(rodando)await new Promise(r=>setTimeout(r,100))};
+  await espera();if(ABERTO&&!sync.ligado){await ligar(chave(),true);await espera()}
+  if(!sync.ligado)return true; // sem banco (ou tablet novo sem internet): ao ligar, o app junta com o que está lá, e o banco vale mais
+  await sincroniza();await espera();return !falhas;
+}
+async function restaurar(f){
+  let b,quando;
+  try{const s=JSON.parse(await f.text());if(s.app!=='controle-bar'||!Array.isArray(s.contas))throw 0;b=leBackup(s);const g=new Date(s.gerado);quando=isNaN(g)?'data desconhecida':g.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}
+  catch(e){toast('Este arquivo não é um backup do app',4000);return}
+  toast('Conferindo o backup…',30000);
+  if(!await emDia()){toast('Sem internet: nada mudou. Tente de novo quando ela voltar.',5000);return}
+  const p=planoBackup(b);
+  if(!p.falta.length){toast('Backup de '+quando+' conferido ✓ Já está tudo aqui.',6000);return}
+  toast('',1);
+  if(!confirm('Backup de '+quando+'.\n\nFalta aqui e vai voltar:\n• '+p.falta.join('\n• ')+'\n\nNada do que está no app é apagado.'+(sync.ligado?' Vale para todos os aparelhos.':'')))return;
+  salvarCopiaSeguranca();p.faz();acertaCats();const ok=salvar();renderDono();render();botaoPrecos();
+  if(ok)toast('Backup restaurado ✓',3000); // sem espaço, fica o aviso de memória cheia
 }
 /* cópia automática no próprio celular: guarda o estado de antes de cada dia novo (últimos 2) */
 function salvarCopiaSeguranca(){try{

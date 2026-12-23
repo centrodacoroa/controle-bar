@@ -20,7 +20,7 @@ diz(/const PIN_ATIVO=false;/.test(html) && /'aberto-centro-da-coroa'/.test(html)
 diz(!/service_role|sb_secret_/.test(html + sw + le('banco/banco.sql')), 'nenhuma chave secreta do banco no código');
 const lista = git('ls-files', '-co', '--exclude-standard');
 if (lista === null) diz(false, 'git disponível para conferir os arquivos');
-else { l = lista.split('\n').filter(f => /\.(json|csv|xlsx?)$/i.test(f) && !/^(package(-lock)?|\.claude\/settings)\.json$/.test(f)); diz(!l.length, 'nenhum arquivo de dados do bar no repositório (ele é público)', l.join(', ')); }
+else { l = lista.split('\n').filter(f => (/\.(json|csv|xlsx?)$/i.test(f) || /backup[^/]*\.txt$/i.test(f)) && !/^(package(-lock)?|\.claude\/settings)\.json$/.test(f)); diz(!l.length, 'nenhum arquivo de dados do bar no repositório (ele é público)', l.join(', ')); }
 
 const base = git('merge-base', 'HEAD', 'origin/main');
 if (!base) diz(false, 'comparação com a versão publicada', 'não achei origin/main: rode "git fetch origin main"');
