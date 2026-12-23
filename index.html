@@ -160,6 +160,17 @@ a.cobra{flex:none;background:#1f8f4e;color:#fff;border-radius:10px;padding:9px 1
 .pl .sv{font-style:normal;font-size:13px;font-weight:700;color:#1f5c3a;white-space:nowrap}
 #bNuv.nk{color:#1f5c3a}#bNuv.nf{background:#fbe3e1;color:#b3261e}.cab .ic{white-space:nowrap;padding:6px 8px}
 .dif{border-radius:10px;padding:10px;margin:8px 0;font-size:15px;background:#e3f1e8;color:#1f5c3a}.dif.ruim{background:#fbe3e1;color:#7a1712}
+/* painel do dono */
+.blocos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.bloco{background:#f6f3e6;border-radius:12px;padding:10px 12px;min-width:0}
+.bloco span{display:block;font-size:14px;color:#666}.bloco b{display:block;font-size:21px;line-height:1.3;white-space:nowrap}.bloco small{font-size:14px;color:#666}
+.painel .sobe{color:#1f5c3a;font-weight:700}.painel .desce{color:#b3261e;font-weight:700}
+.gsel{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;font-size:16px}.gsel button{flex:none;border:0;border-radius:10px;background:#e3f1e8;color:#1f5c3a;font-size:15px;font-weight:700;min-height:44px;padding:0 14px}
+.gcol{position:relative;display:flex;height:170px;margin:4px 0 26px;border-top:1px solid #e6e6e0;border-bottom:1px solid #bbb}.gcol .gt{position:absolute;left:0;top:2px;font-size:12px;color:#666;background:#fff;padding-right:4px}
+.gcol button{flex:1;min-width:0;height:100%;border:0;background:none;padding:0 1px;position:relative;display:flex;align-items:flex-end;justify-content:center}
+.gcol i{display:block;width:100%;max-width:44px;background:#8fb8a0;border-radius:4px 4px 0 0}.gcol .on i{background:#1f5c3a}
+.gcol button small{position:absolute;top:100%;left:50%;transform:translateX(-50%);padding-top:4px;font-size:12px;color:#666;white-space:nowrap}
+.mvd{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:5px 0}.mvd .barra{grid-column:1/-1;height:8px}
+.painel .l small{display:block;font-size:14px;color:#666}.painel .pv{width:100%;margin-top:10px;padding:13px 6px;font-size:16px}
 html,body{overscroll-behavior:none} /* puxar a tela para baixo não recarrega o app */
 .pb,.colA,.colB,.fechar{overscroll-behavior:contain}
 button,.linha,.cat,.prod{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
@@ -176,6 +187,7 @@ button,.linha,.cat,.prod{-webkit-user-select:none;user-select:none;-webkit-touch
  .fechar .btn.devm{padding:12px 6px;font-size:16px}.fechar .dv button{padding:14px 0}.fechar .fits label{padding:11px 2px;font-size:18px}.fechar .fits input{width:26px;height:26px}
  .pc{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}.pc h4{grid-column:1/-1}.gx,.gsf{min-height:40px}.gp button{min-height:44px}.dd{padding:13px 2px;font-size:17px}
  .res-dia .l{padding:7px 0}
+ .blocos{grid-template-columns:repeat(4,1fr)}.bloco b{font-size:23px}.pcols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
  #dBody .b2,#dBody .mv input,a.cobra{min-height:44px;font-size:15px}a.cobra{display:flex;align-items:center;padding:9px 14px}
  #resumo .pf{grid-template-columns:1fr 1fr 1fr!important}#resumo #rBk{grid-column:auto!important}
  .cont{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}.cont h4{grid-column:1/-1}
@@ -220,7 +232,7 @@ button,.linha,.cat,.prod{-webkit-user-select:none;user-select:none;-webkit-touch
 
 <div class="sheet" id="dono"><div class="panel">
   <div class="ph"><h2>Área do dono</h2></div>
-  <div class="abas t5"><button data-aba="dias">Dias</button><button data-aba="clientes">Clientes</button><button data-aba="estoque">Estoque</button><button data-aba="produtos">Produtos</button><button data-aba="func">Funcionários</button></div>
+  <div class="abas t5"><button data-aba="painel">Painel</button><button data-aba="dias">Dias</button><button data-aba="clientes">Clientes</button><button data-aba="estoque">Estoque</button><button data-aba="produtos">Produtos</button><button data-aba="func">Funcionários</button></div>
   <div class="pb dono" id="dBody"></div>
   <div class="pf" style="grid-template-columns:1fr 1fr"><button class="b1" id="dVolta">Fechar</button><button class="b3" id="dAdd">+ Categoria</button></div>
 </div></div>
@@ -924,7 +936,7 @@ $('#bDono').onclick=async()=>{if(!await pedirPin())return;$('#dono').classList.a
  Estoque de um produto = última contagem + compras depois dela − vendido depois dela.
  Sem contagem, vale do dia do bar da primeira compra em diante: o que foi vendido em dias anteriores não era desse estoque.
  Produto sem nenhuma compra/contagem fica "não controlado" (mostra —). */
-let donoAba='dias', ultimaDif=null;
+let donoAba='painel', ultimaDif=null;
 function vendidos(pid,desde){let n=(arq.vend[pid]||[]).filter(t=>t>desde).length;contas.forEach(c=>c.itens.forEach(i=>{if(i.p===pid&&i.t>desde)n++}));return n}
 function estoqueDe(pid){
   const ms=mov.filter(m=>m.p===pid);if(!ms.length)return null;
@@ -939,14 +951,15 @@ function acabando(){return produtos.filter(p=>p.min>0).map(p=>({p,tem:estoqueDe(
 const diasMov=()=>[...new Set(contas.filter(c=>c.itens.length).map(c=>c.dia))].sort().slice(-4);
 function mediaDia(pid,ds){if(!ds.length)return 0;let n=0;contas.forEach(c=>{if(ds.includes(c.dia))c.itens.forEach(i=>{if(i.p===pid)n++})});return n/ds.length}
 const fmtQ=v=>(Math.round(v*10)/10).toString().replace('.',',');
+function linhaEst(p,ds){
+  const tem=estoqueDe(p.id), m=mediaDia(p.id,ds);
+  if(tem===null)return {p,tem,m,dura:null,comprar:null,baixo:false};
+  const dura=m>0?tem/m:null, comprar=m>0||p.min>0?Math.max(0,Math.ceil(m*1.2+(p.min||0)-tem)):0; // próximo dia + a reserva do aviso
+  return {p,tem,m,dura,comprar,baixo:tem<=0||(dura!==null&&dura<1)||(p.min>0&&tem<=p.min)};
+}
 function renderEstoque(){
   const ds=diasMov();
-  const linhas=produtos.map(p=>{
-    const tem=estoqueDe(p.id), m=mediaDia(p.id,ds);
-    if(tem===null)return {p,tem,m,dura:null,comprar:null};
-    const dura=m>0?tem/m:null, comprar=m>0||p.min>0?Math.max(0,Math.ceil(m*1.2+(p.min||0)-tem)):0; // próximo dia + a reserva do aviso
-    return {p,tem,m,dura,comprar};
-  });
+  const linhas=produtos.map(p=>linhaEst(p,ds));
   const ctl=linhas.filter(l=>l.tem!==null).sort((a,b)=>(a.dura??1e9)-(b.dura??1e9));
   const nao=linhas.filter(l=>l.tem===null);
   const lista=ctl.filter(l=>l.comprar>0);
@@ -956,8 +969,7 @@ function renderEstoque(){
   h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn b3" id="eCompra">+ Chegou mercadoria</button><button class="btn b1" id="eCont">Fazer contagem</button></div><div id="eForm"></div>`;
   if(ctl.length){
     h+=`<table class="est" style="margin-top:12px"><tr><th>Produto</th><th>Tem</th><th>Dá p/</th><th>Comprar</th></tr>${ctl.map(l=>{
-      const baixo=l.tem<=0||(l.dura!==null&&l.dura<1)||(l.p.min>0&&l.tem<=l.p.min);
-      return `<tr><td>${esc(emoDe(l.p)+' '+l.p.nome)}</td><td class="${l.tem<0?'bx':''}">${l.tem}</td><td class="${baixo?'bx':'ok'}">${l.dura===null?'<span class="nd">—</span>':fmtQ(l.dura)+' dia'+(l.dura>=2?'s':'')}</td><td>${l.comprar?'<b>'+l.comprar+'</b>':'<span class="nd">0</span>'}</td></tr>`}).join('')}</table>`;
+      return `<tr><td>${esc(emoDe(l.p)+' '+l.p.nome)}</td><td class="${l.tem<0?'bx':''}">${l.tem}</td><td class="${l.baixo?'bx':'ok'}">${l.dura===null?'<span class="nd">—</span>':fmtQ(l.dura)+' dia'+(l.dura>=2?'s':'')}</td><td>${l.comprar?'<b>'+l.comprar+'</b>':'<span class="nd">0</span>'}</td></tr>`}).join('')}</table>`;
     h+=`<p class="nota">"Dá p/" = quantos dias de jogo o estoque aguenta, pela média dos ${ds.length?`últimos ${ds.length} dia(s) com venda`:'dias com venda (ainda não tem)'}. "Comprar" cobre o próximo dia de jogo com 20% de folga.${ds.length<4?' <b>Com menos de 4 dias de histórico é só uma estimativa.</b>':''} Número negativo em "Tem" = vendeu mais do que entrou: falta lançar compra ou fazer contagem.</p>`;
     if(lista.length){const t=`*Lista de compra - ${new Date().toLocaleDateString('pt-BR')}*\n`+lista.map(l=>`${l.comprar}x ${l.p.nome} (tem ${l.tem})`).join('\n');
       h+=`<a class="btn b4" style="margin:8px 0" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">Mandar lista de compra no WhatsApp</a>`}
@@ -1020,7 +1032,7 @@ function renderDono(){
   document.querySelectorAll('#dono [data-aba]').forEach(b=>b.classList.toggle('on',b.dataset.aba===donoAba));
   $('#dAdd').style.display=donoAba==='produtos'?'':'none';
   $('#dono .pf').style.gridTemplateColumns=donoAba==='produtos'?'1fr 1fr':'1fr';
-  donoAba==='dias'?renderDias():donoAba==='clientes'?renderClientes():donoAba==='func'?renderFunc():donoAba==='estoque'?renderEstoque():renderProdutos();
+  donoAba==='painel'?renderPainel():donoAba==='dias'?renderDias():donoAba==='clientes'?renderClientes():donoAba==='func'?renderFunc():donoAba==='estoque'?renderEstoque():renderProdutos();
 }
 document.querySelectorAll('#dono [data-aba]').forEach(b=>b.onclick=()=>{if(!largaContagem())return;$('#dBody').innerHTML='';if(b.dataset.aba===donoAba){verDia=null;arqDia=null;verRel=null;verCli=null;cliArq=null}donoAba=b.dataset.aba;renderDono()});
 $('#dVolta').onclick=()=>{if(!largaContagem())return;$('#dBody').innerHTML='';$('#dono').classList.remove('on');verDia=null;arqDia=null;verRel=null;verCli=null;cliArq=null;ultimaDif=null;render();botaoPrecos()};
@@ -1247,14 +1259,17 @@ async function baixa(filtro,pronto){
 function periodo(k){const h=hoje(),menos=(d,n)=>dstr(new Date(new Date(d+'T12:00:00').getTime()-n*864e5)),fim=x=>dstr(new Date(+x.slice(0,4),+x.slice(5,7),0)),antes=x=>dstr(new Date(+x.slice(0,4),+x.slice(5,7)-2,15)).slice(0,7);
   if(k==='7'||k==='30'){const n=+k;return {a:menos(h,n-1),b:h,pa:menos(h,2*n-1),pb:menos(h,n),nome:'Últimos '+n+' dias',ant:'os '+n+' dias antes'}}
   const m=k==='mes'?h.slice(0,7):antes(h.slice(0,7)), an=antes(m);
-  return {a:m+'-01',b:fim(m),pa:an+'-01',pb:fim(an),nome:cap(MES[+m.slice(5)-1])+' '+m.slice(0,4),ant:MES[+an.slice(5)-1]};
+  const fa=fim(an), ate=an+h.slice(7), meio=k==='mes'&&h<fim(m)&&ate<fa; // mês em andamento: compara com o mesmo pedaço do mês anterior
+  return {a:m+'-01',b:fim(m),pa:an+'-01',pb:meio?ate:fa,nome:cap(MES[+m.slice(5)-1])+' '+m.slice(0,4),ant:MES[+an.slice(5)-1]+(meio?' até o dia '+(+h.slice(8)):'')};
 }
 function somaPer(a,b){const ts=diasTodos().filter(d=>d>=a&&d<=b).map(d=>[d,totDe(d)]).filter(([,t])=>t.n||recT(t)), g={};
   ts.forEach(([,t])=>(t.prods||[]).forEach(([n,q,v])=>{const x=g[n]=g[n]||[n,0,0];x[1]+=q;x[2]+=v}));
   const S=f=>sm(ts.map(([,t])=>f(t)));
   return {ts,dias:ts.filter(([,t])=>t.n).length,vend:S(t=>t.vend),rec:S(recT),pix:S(t=>t.pix),din:S(t=>t.din),cart:S(t=>sm([t.deb,t.cre])),n:ts.reduce((s,[,t])=>s+t.n,0),prods:Object.values(g).sort((x,y)=>y[1]-x[1])}}
+/* o app ainda não era usado no período anterior inteiro: não compara, daria um aumento que não existiu */
+function perAnt(P){const d=diasTodos().pop();return P.pa&&d&&d<=P.pa?somaPer(P.pa,P.pb):null}
 function renderRel(){
-  const P=periodo(verRel), A=somaPer(P.a,P.b), B=somaPer(P.pa,P.pb);
+  const P=periodo(verRel), A=somaPer(P.a,P.b), B=perAnt(P)||{};
   const cmp=(x,y)=>!y?'':(x>=y?' <small style="color:#1f5c3a">▲ ':' <small style="color:#b3261e">▼ ')+Math.round(Math.abs(x/y-1)*100)+'%</small>';
   const barra=(v,m)=>`<div class="barra" style="width:${Math.max(1,Math.round(v/m*100))}%"></div>`;
   let h=`<button class="btn b1" id="reVolta" style="width:100%;padding:10px">← Todos os dias</button><div class="chips">${[['7','7 dias'],['30','30 dias'],['mes','Este mês'],['ant','Mês passado']].map(([k,t])=>`<button data-rp="${k}" class="${k===verRel?'on':''}">${t}</button>`).join('')}</div>
@@ -1275,6 +1290,56 @@ function renderRel(){
   $('#dBody').innerHTML=h+'</div>';
   $('#reVolta').onclick=()=>{verRel=null;renderDias()};
   $('#dBody').querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{verRel=b.dataset.rp;renderDias()});
+}
+
+/* ===== PAINEL: a primeira tela do dono. Junta o que já existe em Dias, Clientes e Estoque; não guarda nada ===== */
+const pn={per:'7',val:false,sel:null}; // período, mais vendidos por valor?, coluna tocada no gráfico
+function colunas(P){ // [rótulo, valor, texto ao tocar, dia]
+  if(pn.per==='hoje'){const hr={};contas.forEach(c=>{if(c.dia===P.a&&c.status!=='casa')c.itens.forEach(i=>{if(!i.t)return;const x=(new Date(i.t).getHours()+18)%24;hr[x]=(hr[x]||0)+i.preco})});
+    const k=Object.keys(hr).map(Number);if(!k.length)return [];const a=Math.min(...k),n=Math.max(...k)-a+1;
+    return Array.from({length:n},(_,i)=>{const hh=x=>String((a+x+6)%24).padStart(2,'0')+'h', h=hh(i);return [h,sm([hr[a+i]]),h+' às '+hh(i+1)]})}
+  const r=[], h=hoje(), ate=P.b<h?P.b:h;
+  for(let d=P.a;d<=ate;d=dstr(new Date(new Date(d+'T12:00:00').getTime()+864e5))){const t=totDe(d);r.push([dbr(d),t.vend,cap(nomeDia(d)),t.n?d:null,t.n])}
+  return r;
+}
+function graficoHtml(C){
+  const mx=Math.max(...C.map(c=>c[1]),0);if(!mx)return '<p class="nota">Nada vendido neste período.</p>';
+  const p=10**Math.floor(Math.log10(mx)), topo=[1,1.5,2,3,4,5,8,10].map(x=>x*p).find(x=>x>=mx), pula=Math.ceil(C.length/8);
+  const s=pn.sel!==null&&C[pn.sel]?pn.sel:C.findIndex(c=>c[1]===mx), c=C[s];
+  return `<div class="gsel"><span>${pn.sel===null||!C[pn.sel]?(pn.per==='hoje'?'Melhor hora · ':'Melhor dia · '):''}${c[2]}: <b>${brl(c[1])}</b>${c[4]?' · '+c[4]+' conta(s)':''}</span>${c[3]?`<button data-gd="${c[3]}">Ver o dia</button>`:''}</div>
+   <div class="gcol"><small class="gt">${brl(topo).replace(',00','')}</small>${C.map((c,i)=>`<button data-gi="${i}" class="${i===s?'on':''}" aria-label="${c[2]}: ${brl(c[1])}"><i style="height:${c[1]>0?Math.max(1.5,c[1]/topo*100):0}%"></i>${(C.length-1-i)%pula?'':`<small>${c[0]}</small>`}</button>`).join('')}</div>`;
+}
+function renderPainel(){
+  const h=hoje(), P=pn.per==='hoje'?{a:h,b:h,nome:'Hoje, '+nomeDia(h)}:periodo(pn.per), A=somaPer(P.a,P.b), B=perAnt(P);
+  const cmp=(x,y)=>{if(!y)return '';const d=Math.round((x/y-1)*100);return d?`<small class="${d>0?'sobe':'desce'}">${d>0?'▲':'▼'} ${Math.abs(d)}%</small>`:'<small>igual</small>'};
+  const med=x=>x.n?x.vend/x.n:0, bl=(t,v,c)=>`<div class="bloco"><span>${t}</span><b>${v}</b>${c||''}</div>`;
+  let s=`<div class="chips">${[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['ant','Mês passado']].map(([k,t])=>`<button data-per="${k}" class="${k===pn.per?'on':''}">${t}</button>`).join('')}</div>
+   <div class="nota">${P.nome}${P.pa?` · ${dbr(P.a)} a ${dbr(P.b<h?P.b:h)}${B&&B.n?' · ▲▼ comparando com '+P.ant:''}`:''}</div>
+   <div class="blocos">${bl('Vendido',brl(A.vend),B&&cmp(A.vend,B.vend))}${bl('Recebido',brl(A.rec),B&&cmp(A.rec,B.rec))}${bl('Contas',A.n,B&&cmp(A.n,B.n))}${bl('Média por conta',brl(med(A)),B&&A.n?cmp(med(A),med(B)):'')}</div>
+   <h3>Vendido por ${pn.per==='hoje'?'hora':'dia'}</h3>${graficoHtml(colunas(P))}<div class="pcols"><div>`;
+  /* mais vendidos */
+  const k=pn.val?2:1, top=A.prods.slice().sort((a,b)=>b[k]-a[k]).slice(0,8), mt=top.length?Math.max(top[0][k],.01):1;
+  s+=`<h3>Mais vendidos</h3>`+(top.length?`<div class="chips"><button data-pv="" class="${pn.val?'':'on'}">Quantidade</button><button data-pv="1" class="${pn.val?'on':''}">Valor</button></div>${top.map(p=>`<div class="mvd"><span>${esc(p[0])}</span><b>${pn.val?brl(p[2]):p[1]}</b><div class="barra" style="width:${Math.max(1,Math.round(p[k]/mt*100))}%"></div></div>`).join('')}`:'<p class="nota">Nada vendido neste período.</p>');
+  /* fiado: sempre a situação de agora, não muda com o período */
+  const D=todosClientes().filter(o=>o.dev>0).map(o=>{const d=o.cs.filter(c=>c.status==='devendo'&&aPagar(c)>0).map(c=>c.dia).sort()[0];return {...o,d,ha:Math.round((new Date(h+'T12:00:00')-new Date(d+'T12:00:00'))/864e5)}}).sort((a,b)=>b.dev-a.dev);
+  const velho=devendo().filter(c=>c.dia<dstr(new Date(new Date(h+'T12:00:00').getTime()-30*864e5))).map(aPagar), esq=abertas().filter(c=>c.dia<h&&aPagar(c)>0), co=acobrar();
+  s+=`</div><div><h3>Fiado agora</h3>`+(D.length?`${lnh(D.length+(D.length>1?' pessoas devendo':' pessoa devendo'),brl(sm(D.map(o=>o.dev))),'big')}${sm(velho)?`<div class="nota desce">${brl(sm(velho))} há mais de 30 dias</div>`:''}
+    ${D.slice(0,5).map(o=>`<div class="dd" data-pc="${esc(o.k)}"><div><b>${esc(o.x.nome)}</b><small>${o.ha>0?'desde '+dbr(o.d)+' · '+o.ha+(o.ha>1?' dias':' dia'):'desde hoje'}</small></div><div class="r"><b>${brl(o.dev)}</b></div></div>`).join('')}${D.length>5?`<button class="btn b1 pv" data-pa="clientes">Ver todos os ${D.length}</button>`:''}`:'<p class="nota">Ninguém devendo. ✓</p>');
+  if(esq.length)s+=`<div class="aviso" style="margin-top:8px">${esq.length} conta(s) de outro dia ainda aberta(s): ${brl(sm(esq.map(aPagar)))}</div>`;
+  if(co.length)s+=`<div class="aviso" style="margin-top:8px">Falta cobrar item que entrou depois de pagar: ${brl(sm(co.map(falta)))}</div>`;
+  /* estoque */
+  const ds=diasMov(), ctl=produtos.map(p=>linhaEst(p,ds)).filter(l=>l.tem!==null), bx=ctl.filter(l=>l.baixo).sort((a,b)=>(a.dura??0)-(b.dura??0));
+  s+=`<h3>Estoque baixo${bx.length?' · '+bx.length:''}</h3>`+(!ctl.length?'<p class="nota">O estoque ainda não foi contado. Faça a primeira contagem para o app avisar o que vai acabar.</p>':bx.length?bx.slice(0,6).map(l=>`<div class="l"><span>${esc(l.p.nome)}<small>${l.tem<0?'vendeu mais do que entrou: conferir':l.tem===0?'acabou':'tem '+l.tem}</small></span><b>${l.comprar?'comprar '+l.comprar:''}</b></div>`).join(''):'<p class="nota">Nada acabando. ✓</p>')
+    +`<button class="btn b1 pv" data-pa="estoque">${ctl.length?'Ver estoque':'Fazer contagem'}</button></div></div><button class="btn b4 pv" id="pnRel">📊 Relatório completo: horários, dias da semana e lucro</button>`;
+  const B0=$('#dBody'), y=B0.scrollTop;B0.innerHTML='<div class="res-dia painel">'+s+'</div>';B0.scrollTop=y;
+  const liga=(sel,f)=>B0.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b.dataset)), vai=aba=>{donoAba=aba;renderDono();B0.scrollTop=0};
+  liga('[data-per]',d=>{pn.per=d.per;pn.sel=null;renderPainel()});
+  liga('[data-gi]',d=>{pn.sel=+d.gi;renderPainel()});
+  liga('[data-pv]',d=>{pn.val=!!d.pv;renderPainel()});
+  liga('[data-gd]',d=>{verRel=null;verDia=d.gd;arqDia=null;vai('dias')});
+  liga('[data-pc]',d=>{verCli=d.pc;cliArq=null;vai('clientes')});
+  liga('[data-pa]',d=>{verCli=null;cliArq=null;vai(d.pa)});
+  $('#pnRel').onclick=()=>{verDia=null;verRel=pn.per==='hoje'?'7':pn.per;vai('dias')};
 }
 
 /* ===== CLIENTES =====
@@ -1504,6 +1569,7 @@ function repinta(){
   if($('#precos').classList.contains('on')){if(document.activeElement&&document.activeElement.dataset.pp)filtros();else if(!$('#nNome'))renderPrecos()}
   if($('#resumo').classList.contains('on')&&!digita)abrirResumo();
   if($('#dono').classList.contains('on')&&donoAba==='dias'&&!digita&&!$('#dBody details[open]'))renderDias(); // lendo uma conta aberta: não fecha na cara
+  if($('#dono').classList.contains('on')&&donoAba==='painel')renderPainel();
 }
 function agendaSync(ms){if(!chave()||!sync.ligado)return;clearTimeout(tSync);tSync=setTimeout(sincroniza,ms)}
 function nuvem(){
