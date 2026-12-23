@@ -466,7 +466,7 @@ function render(){
   const ab=abertas();
   const rec=pagsDoDia().reduce((s,x)=>s+x.v,0);
   // caixa do dia escondido (o cliente vê a tela): toque mostra por 6 s
-  $('#res').innerHTML=verCaixa?`Aberto ${brl(ab.reduce((s,c)=>s+total(c),0))} · Recebido ${brl(rec)}`:'<span class="rb">👁 Ver caixa do dia</span>';
+  $('#res').innerHTML=verCaixa?`Aberto ${brl(ab.reduce((s,c)=>s+aPagar(c),0))} · Recebido ${brl(rec)}`:'<span class="rb">👁 Ver caixa do dia</span>';
   const q=$('#nome').value.trim().toLowerCase(), qn=normal(q), qd=telD(q), f=c=>!q||c.nome.toLowerCase().includes(q)||(qn&&normal(c.nome).includes(qn))||(qd.length>=4&&telD((cliDe(c.nome)||{}).tel).includes(qd)); // nome (com ou sem acento) ou celular
   const linha=(c,cls)=>`<div class="linha ${cls}" data-id="${c.id}"><span class="n">${esc(c.nome)}<span class="r">${cls==='dev'?'devendo desde '+dbr(c.dia)+' · ':cls==='cobrar'?'entrou item depois de pagar · ':cls==='pago'?(c.status==='casa'?'🏠 casa · ':(c.dia!==dia?'conta de '+dbr(c.dia)+' · ':'')+(c.pagoEm?'pagou '+hora(c.pagoEm)+' · ':'')):'desde '+(c.dia!==dia?dbr(c.dia)+' ':'')+hora(abertaEm(c))+' · '}${esc(resumo(c))}</span></span>${cls==='dev'&&zapConta(c)?`<a class="cobra" target="_blank" rel="noopener" href="${zapConta(c)}">📲 Cobrar pelo whats</a>`:''}</div>`; // sem o total: o cliente pode ver esta tela (o total fica no "Ver total" da conta)
   const a=ab.filter(f).sort((x,y)=>y.t-x.t);
@@ -609,6 +609,7 @@ function renderConta(){
     const ab=$('#sBody .abre');if(ab)ab.scrollIntoView({block:'nearest',behavior:'smooth'}); // painel inteiro à vista, sem precisar rolar
   });
   $('#sBody').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+    if(c.status!=='aberta'){renderConta();return} // outro celular fechou a conta e a tela ainda não tinha mudado
     if(Date.now()-tirouT<400&&tirouP!==b.dataset.m)return;tirouT=Date.now();tirouP=b.dataset.m; // a linha sumiu e a de baixo subiu: o 2º toque não tira outro produto
     const k=c.itens.map(i=>i.p).lastIndexOf(b.dataset.m);if(k<0)return;evento(c,{t:Date.now(),k:'-',n:c.itens[k].nome});const it=c.itens.splice(k,1)[0];ultimo=null;salvar();renderConta();toast('Tirou 1 '+it.nome);
   });
@@ -649,7 +650,7 @@ function textoConta(c){
     +(pg.length?`\nPago: `+pg.map(x=>brl(x.v)+' '+fnome(x.f)).join(' + '):'')+(c.status==='devendo'?`\n*Ficou devendo: ${brl(rs)}*`:!pg.length?'':rs>0?`\n*Falta: ${brl(rs)}*`:'\nConta paga ✓')+`\n\nObrigado! 🍻`;
 }
 function zapConta(c){const x=cliDe(c.nome), u=x&&zapDe(x.tel);return u?u+'?text='+encodeURIComponent(textoConta(c)):''}
-function reabrirConta(c){evento(c,{t:Date.now(),k:'reabriu'});c.status='aberta';['forma','pagoDia','pagoEm','pagoV'].forEach(k=>delete c[k]);
+function reabrirConta(c){evento(c,{t:Math.max(Date.now(),(c.pagoEm||0)+1),k:'reabriu'});c.status='aberta';['forma','pagoDia','pagoEm','pagoV'].forEach(k=>delete c[k]);
   const pt=(c.extra||[]).filter(x=>x.pt);if(pt.length)c.extra=pt;else delete c.extra; // parte paga antes de fechar continua valendo
   $('#fechar').classList.remove('on');fx=null;salvar();toast('Reaberta');renderConta()}
 /* valor a pagar agora: tudo o que falta, ou a parte (÷N, itens marcados ou valor escrito) */
@@ -699,11 +700,12 @@ function pagar(c,k){
   if(Date.now()-pagouT<700)return;pagouT=Date.now(); // toque duplo não cobra duas pessoas
   if(document.activeElement)document.activeElement.blur(); // iPad: o campo continuaria com foco e a tela ficaria com o valor velho
   const f=$('#fechar'), agora=Date.now(), sai=()=>{salvar();f.classList.remove('on');fx=null;$('#bVolta').onclick()};
+  // outro celular mexeu na conta enquanto esta tela estava aberta: não passa por cima do que ele fez
+  if(c.status==='paga'&&!falta(c)||c.status==='casa'||k==='dev'&&c.status!=='aberta'){f.classList.remove('on');fx=null;renderConta();toast(c.status==='paga'?'Já foi paga em outro celular':'Já foi fechada em outro celular',2500);return}
   if(k==='dev'){c.itens.forEach(i=>{if(i.sp&&i.preco>0)delete i.sp});c.status='devendo';c.devendoEm=agora;evento(c,{t:agora,k:'devendo'});toast(c.nome+' ficou devendo');sai();return}
   if(k==='casa'){if(c.status!=='aberta')return;if(pagoTot(c)){toast('Esta conta já tem pagamento: não pode ser da casa',2500);return}
 
     c.itens.forEach(i=>{if(i.sp)delete i.sp});c.status='casa';evento(c,{t:agora,k:'casa'});toast('🏠 Consumo da casa: '+c.nome,2000);sai();return}
-  if(c.status==='paga'&&!falta(c)){f.classList.remove('on');fx=null;renderConta();toast('Já foi paga em outro celular',2500);return}
   const rs=aPagar(c), v=valParte(c), parte=!!fx&&v<rs-0.004;
   if(fx&&!(v>0)){toast(fx.its?'Marque o que vai pagar':'Escreva o valor',2000);return}
   if(!parte&&semPreco(c).length&&!confirm('Falta o preço de: '+semPreco(c).join(', ')+'.\nFechar mesmo assim? Esses itens ficam de graça.'))return;
@@ -920,6 +922,7 @@ $('#bDono').onclick=async()=>{if(!await pedirPin())return;$('#dono').classList.a
 /* ===== ESTOQUE (só na área do dono; o balcão não muda nada) =====
  mov = [{id,tipo:'compra'|'contagem',p,q,custo?,calc?,t}]
  Estoque de um produto = última contagem + compras depois dela − vendido depois dela.
+ Sem contagem, vale do dia do bar da primeira compra em diante: o que foi vendido em dias anteriores não era desse estoque.
  Produto sem nenhuma compra/contagem fica "não controlado" (mostra —). */
 let donoAba='dias', ultimaDif=null;
 function vendidos(pid,desde){let n=(arq.vend[pid]||[]).filter(t=>t>desde).length;contas.forEach(c=>c.itens.forEach(i=>{if(i.p===pid&&i.t>desde)n++}));return n}
@@ -928,7 +931,8 @@ function estoqueDe(pid){
   const cont=ms.filter(m=>m.tipo==='contagem').sort((a,b)=>b.t-a.t)[0];
   const desde=cont?cont.t:0, base=cont?cont.q:0;
   const ent=ms.filter(m=>m.tipo==='compra'&&m.t>desde).reduce((x,m)=>x+m.q,0);
-  return base+ent-vendidos(pid,desde);
+  const ini=cont?desde:new Date(dstr(new Date(Math.min(...ms.map(m=>m.t))-VIRA))+'T00:00:00').getTime()+VIRA-1;
+  return base+ent-vendidos(pid,ini);
 }
 /* aviso de estoque baixo: produto com mínimo (p.min) e estoque controlado que chegou nele */
 function acabando(){return produtos.filter(p=>p.min>0).map(p=>({p,tem:estoqueDe(p.id)})).filter(l=>l.tem!==null&&l.tem<=l.p.min)}
@@ -968,8 +972,10 @@ function renderEstoque(){
   $('#dBody').innerHTML=h;
   $('#dBody').querySelectorAll('[data-min]').forEach(i=>i.onchange=()=>{const p=produtos.find(x=>x.id===i.dataset.min);if(!p)return;const n=parseInt(i.value,10);if(n>0)p.min=n;else delete p.min;salvar();toast(n>0?'Aviso com '+n+': '+p.nome:'Sem aviso: '+p.nome,1500)});
   $('#eCompra').onclick=()=>{if(largaContagem())formCompra()};$('#eCont').onclick=()=>{if(largaContagem())formContagem()};
-  $('#dBody').querySelectorAll('[data-mx]').forEach(b=>b.onclick=()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='apagar?';return}mov=mov.filter(m=>m.id!==b.dataset.mx);salvar();renderEstoque();toast('Lançamento apagado')});
+  $('#dBody').querySelectorAll('[data-mx]').forEach(b=>b.onclick=()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='apagar?';return}if(!largaContagem())return;mov=mov.filter(m=>m.id!==b.dataset.mx);salvar();renderEstoque();toast('Lançamento apagado')});
 }
+/* quantidade: só número inteiro ("1.200" = 1200). "2 fardos" é recusado, para não virar 2 unidades */
+const numQ=t=>{t=String(t).trim();if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return /^\d+$/.test(t)?+t:NaN};
 function formCompra(){
   $('#eForm').innerHTML=`<div class="cx"><b>Chegou mercadoria</b>
    <label>Produto</label><select id="cP">${optsProd()}</select>
@@ -978,9 +984,9 @@ function formCompra(){
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn b1" id="cX">Cancelar</button><button class="btn b3" id="cOk">Salvar</button></div></div>`;
   $('#cX').onclick=()=>$('#eForm').innerHTML='';
   $('#cOk').onclick=()=>{
-    const q=parseInt($('#cQ').value,10), v=numBr($('#cV').value);
+    const q=numQ($('#cQ').value), v=numBr($('#cV').value);
     if(Number.isNaN(v)){toast('Valor pago inválido',2500);return}
-    if(!(q>0)){toast('Coloque a quantidade');return}
+    if(!(q>0)){toast('Escreva a quantidade só com números, em unidades',2500);return}
     const p=produtos.find(x=>x.id===$('#cP').value);
     const m={id:uid(),tipo:'compra',p:p.id,q,t:Date.now()};if(v>0){m.custo=v;p.custo=v/q}
     mov.push(m);ultimaDif=null;salvar();renderEstoque();toast(`+${q} ${p.nome}`)};
@@ -996,8 +1002,10 @@ function formContagem(){
   {const l=[...$('#eForm').querySelectorAll('[data-cp]')];l.forEach((i,k)=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();l[k+1]?l[k+1].focus():i.blur()}})}
   $('#kOk').onclick=()=>{
     const agora=Date.now(), difs=[];let n=0;
+    const ruim=[...$('#eForm').querySelectorAll('[data-cp]')].find(i=>i.value.trim()&&isNaN(numQ(i.value)));
+    if(ruim){toast('Só números na contagem: "'+ruim.value.trim()+'"',3000);ruim.focus();return}
     $('#eForm').querySelectorAll('[data-cp]').forEach(i=>{
-      if(i.value.trim()==='')return;const q=parseInt(i.value,10);if(isNaN(q)||q<0)return;
+      if(i.value.trim()==='')return;const q=numQ(i.value);
       const p=produtos.find(x=>x.id===i.dataset.cp), calc=estoqueDe(p.id);
       mov.push({id:uid(),tipo:'contagem',p:p.id,q,calc,t:agora});n++;
       if(calc!==null&&calc!==q)difs.push({p,d:q-calc});
@@ -1131,7 +1139,9 @@ function diaTot(d,cs=contas){
 }
 const recT=t=>sm([t.pix,t.din,t.deb,t.cre]); // recebido: Pix + dinheiro + cartão
 const fechDe=d=>fech.find(f=>f.dia===d);
-const totDe=d=>{const f=fechDe(d);return f&&f.arq&&f.tot?f.tot:diaTot(d)};
+/* dia arquivado: o total ficou guardado, mas quem deve continua no celular. "Devendo" sai das contas, senão o fiado já pago ficaria lá para sempre */
+const totDe=d=>{const f=fechDe(d);if(!(f&&f.arq&&f.tot))return diaTot(d);
+  const l=contas.filter(c=>c.dia===d);return {...f.tot,dev:sm(l.filter(c=>c.status==='devendo').map(aPagar)),ab:l.filter(c=>c.status==='aberta').length}};
 const ativ=c=>Math.max(c.t||0,c.abertaEm||0,c.pagoEm||0,...c.itens.map(i=>+i.t||0),...(c.hist||[]).map(e=>+e.t||0),...(c.extra||[]).map(x=>+x.t||0));
 function diasTodos(){const s=new Set();contas.forEach(c=>{s.add(c.dia);pagsDe(c).forEach(x=>x.dia&&s.add(x.dia))});fech.forEach(f=>s.add(f.dia));return [...s].filter(d=>/^\d{4}-\d\d-\d\d$/.test(d||'')).sort().reverse()}
 const DSEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'], MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -1426,12 +1436,32 @@ async function confereEnvio(){
     else if(imp(x.v)===h||(k[0]==='i'&&!m[k]))sync.base[k]=imp(x.v)}); // chegou; se foi tirado aqui, manda apagar
   sync.tent={};salvarLocal();if(mudou)repinta(); // o resto chega pelo caminho normal, depois de enviar o que está pendente
 }
+/* dois celulares mexeram na mesma conta: dinheiro recebido nunca some.
+ Parte paga só se soma (nenhum celular apaga uma). Conta paga em um continua paga, a não ser que tenha sido reaberta depois. */
+const chPag=x=>x.t+':'+x.f;
+function somaPagos(c,l){const tem=new Set((c.extra||[]).map(chPag)), n=l.filter(x=>x&&!tem.has(chPag(x)));
+  if(n.length)c.extra=[...(c.extra||[]),...n].sort((a,b)=>(a.t||0)-(b.t||0))}
+function juntaConta(c,v){
+  const ext=Array.isArray(v.extra)?v.extra:[], reab=Math.max(0,...(c.hist||[]).filter(e=>e.k==='reabriu').map(e=>+e.t||0)), meus=(c.extra||[]).filter(x=>x.pt);
+  if(v.status==='paga'&&c.status!=='paga'&&!(reab>(+v.pagoEm||0))){aplicaDoc('c:'+c.id,v);somaPagos(c,meus)}
+  else somaPagos(c,ext.filter(x=>x&&(x.pt||c.status==='paga'&&v.status==='paga'&&c.pagoEm===v.pagoEm)));
+}
+/* o banco fica com o último que gravou: antes de mandar uma conta mudada aqui, lê o que os outros fizeram nela e junta */
+async function juntaAntes(){
+  const muda=c=>{const b=sync.base['c:'+c.id];return b!==undefined&&imp(so(c,CAB))!==b};
+  if(!contas.some(muda))return;
+  const ult=new Map();let desde=sync.desde, j;
+  do{j=await rpc(desde,[]);j.docs.forEach(x=>{if(x.k[0]==='c')ult.set(x.k,x)});if(j.docs.length)desde=j.docs[j.docs.length-1].r}while(j.mais);
+  let mudou=false;contas.filter(muda).forEach(c=>{const x=ult.get('c:'+c.id);if(x&&!x.d&&x.v&&imp(x.v)!==sync.base[x.k]){juntaConta(c,x.v);mudou=true}});
+  if(mudou){salvarLocal();repinta()}
+}
 async function sincroniza(){
   if(!chave()||!sync.ligado)return;
   if(rodando){denovo=true;return}
   rodando=true;denovo=false;let enviou=false;
   try{
     if(Object.keys(sync.tent||{}).length)await confereEnvio();
+    if(sujo)await juntaAntes();
     let docs=[], desde=sync.desde, resta=true;
     while(resta){
       let lote=[], tam=0;const sj=sujo||enviou;sujo=false;if(sj)for(const o of pendentes(mapa())){const n=JSON.stringify(o).length;if(lote.length>=200||(lote.length&&tam+n>400000))break;lote.push(o);tam+=n}
@@ -1451,18 +1481,25 @@ async function sincroniza(){
 function recebe(docs){
   if(!docs.length)return false;
   const m=mapa(), ult=new Map(), ax=new Set(arq.ids);docs.forEach(x=>{if('cih'.includes(x.k[0])&&ax.has(x.k.split(':')[1]))return;ult.set(x.k,x)});
+  // item ou horário que chegou quando a conta não estava aqui (apagada neste instante): fica guardado até ela voltar
+  const orf=sync.orf||{}, volta=k=>[...ult.values()].some(x=>!x.d&&x.k==='c:'+k.split(':')[1]);
+  Object.keys(orf).forEach(k=>{if(ult.has(k))delete orf[k];else if(volta(k)){ult.set(k,{k,v:orf[k]});delete orf[k]}});
+  // outro celular apagou a conta (sem itens) sem saber que aqui já entrou dinheiro: ela não some, volta para todos
+  ult.forEach((x,k)=>{if(!x.d||k[0]!=='c')return;const c=contas.find(c=>'c:'+c.id===k);if(c&&pagoTot(c)>0){ult.delete(k);delete sync.base[k];sujo=true}});
   const l=[...ult.values()].filter(x=>(m[x.k]?imp(m[x.k]):undefined)===sync.base[x.k]&&(x.d?m[x.k]:!m[x.k]||imp(x.v)!==sync.base[x.k]));
   l.sort((a,b)=>'pkcihm'.indexOf(a.k[0])-'pkcihm'.indexOf(b.k[0]));
-  l.forEach(x=>aplicaDoc(x.k,x.v,x.d));
+  const antes=l.filter(x=>x.k[0]==='c'&&!x.d).map(x=>contas.find(c=>'c:'+c.id===x.k)).filter(Boolean).map(c=>[c,so(c,CAB)]); // como estavam aqui
+  l.forEach(x=>{const [t,a]=x.k.split(':');if(!x.d&&(t==='i'||t==='h'&&a!=='fecha'&&a!=='cli')&&!contas.some(c=>c.id===a))orf[x.k]=x.v;aplicaDoc(x.k,x.v,x.d)});
+  if(Object.keys(orf).length)sync.orf=orf;else delete sync.orf;
   if(!l.length)return false;
   const d=mapa();l.forEach(x=>{if(d[x.k])sync.base[x.k]=imp(d[x.k]);else delete sync.base[x.k]});
-  // apagar uma conta leva junto os itens dela que este celular ainda tinha
-  Object.keys(sync.base).forEach(k=>{if((k[0]==='i'||k[0]==='h')&&!d[k]&&!m[k]){delete sync.base[k];if(sync.tent)delete sync.tent[k]}});
+  antes.forEach(([c,v])=>juntaConta(c,v)); // dois gravaram no mesmo instante e um passou por cima: o pagamento daqui volta (e, por vir depois da base, sobe na próxima)
+  // o que foi tirado aqui enquanto a resposta vinha continua na base: é assim que o app sabe que ainda tem de mandar apagar
   acertaCats();completaPrecos();return true;
 }
 function repinta(){
   if(aberta&&!contas.includes(aberta)){aberta=null;$('#sheet').classList.remove('on');toast('Esta conta foi apagada em outro celular',3000)}
-  const ae=document.activeElement, digita=ae&&ae.dataset&&ae.dataset.g; // digitando (celular, valor, troco, gaveta): não refaz a tela
+  const ae=document.activeElement, digita=ae&&ae.dataset&&ae.dataset.g||[...document.querySelectorAll('.sheet.on [data-gav] input')].some(i=>i.value!==i.defaultValue); // digitando (celular, valor, troco) ou gaveta escrita e ainda não guardada: não refaz a tela
   if(aberta&&!digita)renderConta();render();botaoPrecos();
   if($('#precos').classList.contains('on')){if(document.activeElement&&document.activeElement.dataset.pp)filtros();else if(!$('#nNome'))renderPrecos()}
   if($('#resumo').classList.contains('on')&&!digita)abrirResumo();
@@ -1563,7 +1600,9 @@ async function abrirEntrada(d){
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn b1" id="iX">Cancelar</button><button class="btn b3" id="iOk">Confirmar entrada</button></div></div>`;
   $('#iX').onclick=()=>$('#eForm').innerHTML='';
   $('#iOk').onclick=()=>{const agora=Date.now();let n=0;
-    d.itens.forEach((it,i)=>{let pid=$(`[data-ei="${i}"]`).value;const q=parseInt($(`[data-eq="${i}"]`).value,10);
+    const ruim=d.itens.findIndex((it,i)=>$(`[data-ei="${i}"]`).value&&$(`[data-eq="${i}"]`).value.trim()&&isNaN(numQ($(`[data-eq="${i}"]`).value)));
+    if(ruim>=0){toast('Quantidade só com números: '+d.itens[ruim].nome,3000);$(`[data-eq="${ruim}"]`).focus();return}
+    d.itens.forEach((it,i)=>{let pid=$(`[data-ei="${i}"]`).value;const q=numQ($(`[data-eq="${i}"]`).value);
       const v=numBr($(`[data-ev="${i}"]`).value);
       if(!pid||!(q>0))return;
       if(pid==='novo'){const np={id:uid(),e:'',nome:cap(String(it.nome).trim()),preco:0,cat:''};produtos.push(np);pid=np.id}
