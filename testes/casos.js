@@ -119,6 +119,20 @@ caso('caixa', 'reabrir conta tira o pagamento do caixa e mantém a parte já pag
   await a.toque('#folha .linha.pago'); await a.passa(500); await a.toque('#bFechar');
   const t = await a.dia(); A.deepEqual([t.pix, t.din], [5, 0]); A.equal((await a.conta('Rui')).falta, 13);
 });
+caso('caixa', 'mandar a conta aberta no WhatsApp: valores certos, só para o celular do cliente', async ({ novo }) => {
+  const a = await novo(); await a.precos({ ...P, 'Guaraná Antarctica': 0 }); await a.abre('Nina'); A.equal(await a.p.locator('#cZap').count(), 0); // conta vazia não tem o que mandar
+  await a.lanca('Original', 2);
+  const manda = () => a.ve(() => { let foi = null; const z = document.querySelector('#cZap'), f = e => { if (!e.defaultPrevented) foi = e.target.href; e.preventDefault(); }; document.addEventListener('click', f); z.click(); document.removeEventListener('click', f); return foi; });
+  A.equal(await manda(), null); await a.p.fill('#cTelI', '(21) 99999-0000'); await a.toque('#cTelOk'); // sem celular: pede o número
+  let u = new URL(await manda()), t = u.searchParams.get('text').replace(/\u00a0/g, ' ');
+  A.equal(u.origin + u.pathname, 'https://wa.me/5521999990000'); A.match(t, /2x Original = R\$ 36,00/); A.match(t, /\*Total: R\$ 36,00\*/); A.doesNotMatch(t, /devendo|Falta/);
+  await a.fechar(); await a.ve(() => { fx = { v: '10' }; renderConta(); }); await a.paga('pix'); await a.toque('#bVolta'); await a.passa(500);
+  if (!await a.p.isVisible('#cZap')) { await a.toque('#folha .linha'); await a.passa(800); }
+  t = new URL(await manda()).searchParams.get('text').replace(/\u00a0/g, ' '); A.match(t, /Pago: R\$ 10,00 Pix/); A.match(t, /\*Falta: R\$ 26,00\*/);
+  A.equal((await a.conta('Nina')).status, 'aberta'); // mandar não mexe na conta
+  await a.ve(() => { const p = produtos.find(p => p.nome === 'Guaraná Antarctica'); aberta.itens.push({ p: p.id, nome: p.nome, preco: 0, sp: 1, t: Date.now(), u: 'sp1' }); salvar(); renderConta(); }); A.equal(await manda(), null); // falta preço: não manda total errado
+  await a.ve(() => { clientes.find(x => x.nome === 'Nina').casa = 1; renderConta(); }); A.equal(await a.p.locator('#cZap').count(), 0);
+}, { desde: 28 });
 caso('caixa', 'consumo de funcionário fica fora do caixa e das vendas', async ({ novo }) => {
   const a = await novo(); await a.precos(P); await a.ve(() => { clientes.push({ id: 'f1', nome: 'Garçom', t: 1, casa: 1 }); salvar(); });
   await a.abre('Garçom'); await a.lanca('Coxinha'); await a.toque('#bFechar');

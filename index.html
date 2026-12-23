@@ -562,7 +562,7 @@ function renderConta(){
   let h='';
   if(!pagando){const cl=cliDe(c.nome);
    if(verTel)h+=`<div class="cx" style="margin-top:0"><label>Celular de ${esc(c.nome)} (com DDD)</label><input id="cTelI" data-g="tel" inputmode="tel" placeholder="(21) 99999-9999" value="${esc(cl&&cl.tel?telFmt(cl.tel):'')}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn b1" id="cTelX">Cancelar</button><button class="btn b3" id="cTelOk">Salvar</button></div></div>`;
-   else h+=`<button class="cli1" id="cTel">${cl&&cl.tel?'📱 '+telFmt(cl.tel):'📱 Cadastrar celular'}</button>`+(cl&&cl.casa?'<span class="cli1">🏠 funcionário</span>':'')}
+   else h+=`<button class="cli1" id="cTel">${cl&&cl.tel?'📱 '+telFmt(cl.tel):'📱 Cadastrar celular'}</button>`+(cl&&cl.casa?'<span class="cli1">🏠 funcionário</span>':c.status==='aberta'&&c.itens.length?'<a class="cli1" id="cZap" target="_blank" rel="noopener" href="#">📲 Mandar conta</a>':'')}
   const outras=devendo().filter(x=>x.id!==c.id&&mesmo(x.nome,c.nome));
   if(outras.length&&c.status==='aberta')h+=`<div class="aviso">⚠︎ ${esc(c.nome)} está devendo ${ver?brl(outras.reduce((s,x)=>s+aPagar(x),0))+' ':''}de ${outras.map(x=>dbr(x.dia)).join(', ')}. <u data-ab="${outras[0].id}">Ver</u></div>`;
   if(c.status==='devendo')h+=`<div class="aviso">Ficou devendo desde ${dbr(c.dia)}.${pagoTot(c)&&ver?' Já pagou '+brl(pagoTot(c))+', falta '+brl(aPagar(c))+'.':''} Quando pagar, toque em "Fechar conta".</div>`;
@@ -594,6 +594,12 @@ function renderConta(){
   if(mDeit.matches){const n=B.querySelector('.novo1');if(n)n.scrollIntoView({block:'nearest'})}
   $('#sBody').querySelectorAll('[data-ab]').forEach(u=>u.onclick=()=>abrir(u.dataset.ab));
   if($('#cTel'))$('#cTel').onclick=()=>{verTel=true;renderConta();const i=$('#cTelI');if(i)i.focus()};
+  if($('#cZap'))$('#cZap').onclick=e=>{ // o texto é feito na hora do toque; sem celular, pede o número em vez de deixar escolher o contato (não vai para a pessoa errada)
+    const nao=t=>{e.preventDefault();if(t)toast(t,3500)};
+    if(Date.now()-abriuT<700)return nao(); // 2º toque de quem acabou de abrir a conta
+    if(semPreco(c).length)return nao('Falta o preço de: '+semPreco(c).join(', '));
+    const u=zapConta(c);if(u){e.currentTarget.href=u;return}
+    nao('Salve o celular do cliente e toque de novo em Mandar conta');verTel=true;renderConta();const i=$('#cTelI');if(i)i.focus()};
   if($('#cTelX'))$('#cTelX').onclick=()=>{verTel=false;renderConta()};
   if($('#cTelOk'))$('#cTelOk').onclick=()=>{if(poeTel(c.nome,$('#cTelI').value)){verTel=false;renderConta()}};
   if($('#cFalta'))$('#cFalta').onclick=()=>{$('#fechar').classList.remove('on');abrirPrecos()};
@@ -642,7 +648,7 @@ $('#bVolta').onclick=()=>{
   $('#sheet').classList.remove('on');aberta=null;fechouT=Date.now();$('#nome').value='';render()};
 const fecharAberto=()=>$('#fechar').classList.contains('on');
 const ehCasa=c=>c.status==='aberta'&&!pagoTot(c)&&!!(cliDe(c.nome)||{}).casa; // conta de quem está na aba Funcionários
-/* "Cobrar pelo whats" no card de quem ficou devendo (celular da ficha): abre a conversa com a mensagem pronta, alguém toca em enviar */
+/* "Cobrar pelo whats" no card de quem ficou devendo e "Mandar conta" na conta aberta (celular da ficha): abre a conversa com a mensagem pronta, alguém toca em enviar */
 function textoConta(c){
   const g=Object.values(agrupa(c.itens)), pg=pagsDe(c).slice().sort((a,b)=>(a.t||0)-(b.t||0)), rs=aPagar(c);
   return `*Centro da Coroa - conta de ${c.nome}*\n${nomeDia(c.dia)}\n\n`+g.map(x=>`${x.q}x ${x.nome} = ${brl(x.v)}`).join('\n')+`\n\n*Total: ${brl(total(c))}*`
