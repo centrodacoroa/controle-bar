@@ -174,6 +174,19 @@ caso('estoque', 'previsão de compra: conta certa, sem inventar o que não sabe'
   A.deepEqual(r.sem_contagem.map(x => x.nome), ['Raro']); A.ok(!r.comprar.some(x => x.nome === 'Raro')); A.deepEqual(r.parados.map(x => x.nome), ['Parado']);
   A.throws(() => preve({ hoje: '2026-12-20', dias: dias.slice(0, 2), produtos: [] }, {}), /poucos dias/);
 });
+caso('estoque', 'previsão de compra: dia de jogo, produto que acabou e movimento por data', async () => {
+  const { preve } = require('../ferramentas/previsao'), ab = ['2026-12-25', '2026-12-26'], produtos = [{ nome: 'Original', tem: 0, min: 0, custo: 10 }];
+  const dias = [4, 5, 11, 12, 18, 19].map(n => ({ dia: '2026-12-' + String(n).padStart(2, '0'), qtd: { Original: n % 7 === 5 ? 40 : 20, Outro: 30 } }));
+  const f = (o, ds = dias) => preve({ hoje: '2026-12-20', dias: ds, produtos }, { aberturas: ab, ...o }).comprar[0], com = (dia, q) => dias.map(d => d.dia === dia ? { dia, qtd: { ...d.qtd, Original: q } } : d);
+  const n = f({}); A.ok(f({ movimento: { '2026-12-26': 1.5 } }).previsto > n.previsto); A.ok(f({ movimento: { '2026-12-26': 1.5 } }).previsto < f({ movimento: 1.5 }).previsto);
+  A.ok(f({ fora: ['2026-12-19'] }, com('2026-12-19', 120)).previsto < f({}, com('2026-12-19', 120)).previsto);
+  const pouco = com('2026-12-19', 5); A.ok(f({ acabou: { Original: ['2026-12-19'] } }, pouco).previsto > f({}, pouco).previsto);
+  A.throws(() => f({ fora: ['2026-12-01'] }), /não há venda/); A.throws(() => f({ acabou: { Orignal: ['2026-12-19'] } }), /não existe/); A.throws(() => f({ movimento: { '2026-12-27': 2 } }), /não abre/);
+});
+caso('estoque', 'previsão de compra: em bares inventados, erra menos que a média e falta pouco', async () => {
+  const { mede } = require('./previsao');
+  for (const nd of [8, 16, 24]) { const { nova, media, certo } = mede('comum', nd, 60); A.ok(nova.dia < media.dia - 3, `${nd} dias: ${nova.dia} x ${media.dia}`); A.ok(nova.dia < certo.dia + 9); A.ok(nova.falta < 13, 'faltou ' + nova.falta); A.ok(nova.sobra < 50, 'sobrou ' + nova.sobra); }
+});
 
 /* ===== links (o que a IA "mercadoria" gera) ===== */
 caso('links', 'link de nota só entra no estoque depois do Confirmar', async ({ novo }) => {

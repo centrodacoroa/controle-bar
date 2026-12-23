@@ -15,7 +15,7 @@ App do balcão do bar: um `index.html` só (HTML, CSS e JS), sem build. Usado em
 - `node testes/rodar.js` testa o app inteiro com banco de mentira. Aceita grupo (`caixa banco tablet estoque links geral`), `--so "texto"` e `--app <pasta>`. As fotos das telas ficam em `testes/saida/`.
 - `node ferramentas/conferir.js` confere versão, fotos, sintaxe e dados que não podem ir para o repositório.
 - `node ferramentas/relatorio.js <backup> [de] [até]` tira os números de um backup.
-- `node ferramentas/previsao.js <backup> [--abre datas] [--movimento 1.3] [--fardos json]` prevê a venda por produto e o que comprar.
+- `node ferramentas/previsao.js <backup> [--abre datas] [--movimento 1.3 ou data=1.3] [--fora datas] [--acabou json] [--fardos json]` prevê a venda por produto e o que comprar. `node testes/previsao.js` compara a previsão com a média simples em bares inventados: rode ao mexer na conta.
 - `node ferramentas/links.js entrada|precos <arquivo.json>` gera o link que lança mercadoria ou preços no app.
 
 ## Time de IAs (`.claude/agents/`)
