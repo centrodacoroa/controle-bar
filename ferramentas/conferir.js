@@ -31,4 +31,5 @@ else {
   if (!app && !novas) diz(true, 'nada do app mudou em relação ao publicado (v' + pub + ')');
   else diz(aqui > pub, `número da versão subiu (publicada v${pub}, aqui v${aqui})`, 'suba o CACHE no sw.js, senão o tablet fica na versão velha');
 }
+{ const v = +((html.match(/const VERSAO=(\d+);/) || [])[1]) || 0, c = +((sw.match(/controle-bar-v(\d+)/) || [])[1]) || 0; diz(v === c, `versão mostrada na tela é a mesma do sw.js (v${c})`, `index.html diz ${v}: acerte o VERSAO`); }
 console.log(ruim ? `\n${ruim} problema(s).` : '\nTudo certo.'); process.exit(ruim ? 1 : 0);

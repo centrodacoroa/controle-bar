@@ -107,7 +107,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
 .fechar{max-height:58vh;overflow-y:auto}
 .fechar .fi{font-size:15px;color:#333;padding:2px}
 .fechar .dv{display:flex;gap:6px}.fechar .dv button{flex:1;border:0;border-radius:10px;padding:10px 0;font-size:16px;font-weight:700;background:#eee;color:#333}.fechar .dv button.on{background:#1f5c3a;color:#fff}
-.fechar .fits label{display:flex;gap:10px;align-items:center;padding:7px 2px;font-size:16px;border-bottom:1px solid #eee}.fechar .fits b{margin-left:auto}.fechar .fits input{width:20px;height:20px}
+.fechar .fits{max-height:38vh;overflow-y:auto}.fechar .fits label{display:flex;gap:10px;align-items:center;padding:7px 2px;font-size:16px;border-bottom:1px solid #eee}.fechar .fits b{margin-left:auto}.fechar .fits input{width:20px;height:20px}
 .fechar input.fv{width:100%;font-size:17px;padding:10px;border:1px solid #ccc;border-radius:10px}
 .troco{display:flex;align-items:center;gap:8px;font-size:15px;color:#555}.troco input{width:110px;font-size:17px;padding:8px;border:1px solid #ccc;border-radius:10px}.troco b{color:#1f5c3a}
 .bprod{width:100%;font-size:17px;padding:11px 12px;border:1px solid #ccc;border-radius:12px;background:#fff;margin-top:6px}
@@ -643,7 +643,7 @@ function renderConta(){
   if($('#cNovo'))$('#cNovo').onclick=()=>abrirPrecos(true);
   if($('#bHist'))$('#bHist').onclick=()=>{verHist=!verHist;renderConta()};
   $('#sBody').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>lancar(b.dataset.p,b));
-  if($('#pBusca'))$('#pBusca').oninput=()=>{buscaProd=$('#pBusca').value;$('#pRes').innerHTML=resBusca();$('#pRes').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>lancar(b.dataset.p,b))};
+  if($('#pBusca'))$('#pBusca').oninput=()=>{buscaProd=$('#pBusca').value;$('#pRes').innerHTML=resBusca();$('#pRes').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>lancar(b.dataset.p,b));$('#pBusca').scrollIntoView({block:'start'})}; // o resultado fica abaixo do campo: sobe o campo para ele aparecer
   $('#sBody').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
     if(Date.now()-travaCat<350)return; // o 2º toque de um toque duplo cairia na grade que acabou de mudar
     const g=vendaveis().find(x=>x.id===b.dataset.c);if(!g||!g.itens.length)return;
@@ -693,6 +693,7 @@ function textoConta(c){
     +(pg.length?`\nPago: `+pg.map(x=>brl(x.v)+' '+fnome(x.f)).join(' + '):'')+(c.status==='devendo'?`\n*Ficou devendo: ${brl(rs)}*`:!pg.length?'':rs>0?`\n*Falta: ${brl(rs)}*`:'\nConta paga ✓')+`\n\nObrigado! 🍻`;
 }
 function zapConta(c){const x=cliDe(c.nome), u=x&&zapDe(x.tel);return u?u+'?text='+encodeURIComponent(textoConta(c)):''}
+const txtReabrir=c=>{const fica=sm((c.extra||[]).filter(x=>x.pt).map(x=>x.v));return 'Reabrir a conta de '+c.nome+'?\nO pagamento de '+brl(pagoTot(c)-fica)+' sai do caixa e a conta volta a ficar em aberto.'+(fica?'\nA parte de '+brl(fica)+' paga antes continua valendo.':'')};
 function reabrirConta(c){evento(c,{t:Math.max(Date.now(),(c.pagoEm||0)+1),k:'reabriu'});c.status='aberta';['forma','pagoDia','pagoEm','pagoV'].forEach(k=>delete c[k]);
   const pt=(c.extra||[]).filter(x=>x.pt);if(pt.length)c.extra=pt;else delete c.extra; // parte paga antes de fechar continua valendo
   $('#fechar').classList.remove('on');fx=null;salvar();toast('Reaberta');renderConta()}
@@ -741,7 +742,7 @@ function renderFechar(){
   const sai=()=>{if(document.activeElement)document.activeElement.blur()};
   f.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{sai();fx={n:+b.dataset.n,feitos:0};renderFechar()});
   f.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const x=b.dataset.x;sai();
-    if(x==='reabrir'){if(confirm('Reabrir a conta de '+c.nome+'?\nO pagamento de '+brl(pagoTot(c))+' sai do caixa e a conta volta a ficar em aberto.'))reabrirConta(c)}else if(x==='parte'||x==='valor'){fx={};renderFechar()}else if(x==='its'){fx={its:new Set()};renderFechar()}else if(x==='volta'){fx=null;renderFechar()}});
+    if(x==='reabrir'){if(confirm(txtReabrir(c)))reabrirConta(c)}else if(x==='parte'||x==='valor'){fx={};renderFechar()}else if(x==='its'){fx={its:new Set()};renderFechar()}else if(x==='volta'){fx=null;renderFechar()}});
   f.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>pagar(c,b.dataset.f));
 }
 function pagar(c,k,semCel){
@@ -765,11 +766,12 @@ function pagar(c,k,semCel){
     salvar();toast(brl(v)+' no '+fnome(k)+' · falta '+brl(aPagar(c)),2500);renderConta();return}
   c.itens.forEach(i=>{if(i.sp)delete i.sp}); // fechou: preço travado
   if(c.status==='paga'){c.extra=[...(c.extra||[]),{v:rs,f:k,dia:hoje(),t:agora}];evento(c,{t:agora,k:'pagou',f:k,v:rs});toast('Diferença cobrada')}
-  else{const pg=pagoTot(c);c.status='paga';c.forma=k;c.pagoDia=hoje();c.pagoEm=agora;c.pagoV=rs;evento(c,{t:agora,k:'pagou',f:k,...(pg?{v:rs}:{})});toast(c.nome+' pagou'+(pg?' o resto':'')+' no '+fnome(k))}
+  else{const pg=pagoTot(c), qd=Math.max(agora,...(c.hist||[]).filter(e=>e.k==='reabriu').map(e=>e.t+1)); // outro aparelho com o relógio adiantado reabriu: este pagamento vem depois
+    c.status='paga';c.forma=k;c.pagoDia=hoje();c.pagoEm=qd;c.pagoV=rs;evento(c,{t:qd,k:'pagou',f:k,...(pg?{v:rs}:{})});toast(c.nome+' pagou'+(pg?' o resto':'')+' no '+fnome(k))}
   sai();
 }
 $('#bFechar').onclick=()=>{const c=aberta,f=$('#fechar');
-  if((c.status==='paga'&&!falta(c)||c.status==='casa')&&!fecharAberto()){if(c.status==='paga'&&!confirm('Reabrir a conta de '+c.nome+'?\nO pagamento de '+brl(pagoTot(c))+' sai do caixa e a conta volta a ficar em aberto.'))return;reabrirConta(c);return}
+  if((c.status==='paga'&&!falta(c)||c.status==='casa')&&!fecharAberto()){if(c.status==='paga'&&!confirm(txtReabrir(c)))return;reabrirConta(c);return}
   if(ehCasa(c)){pagar(c,'casa');return} // conta de funcionário: fecha direto como consumo da casa
   fx=null;if(fecharAberto()){f.classList.remove('on');renderConta();return}
   fx=fxInicio(c);f.classList.add('on');renderConta()};
@@ -812,10 +814,11 @@ function abrirResumo(){
   if(pgs.length)h+=`<h3>Pagamentos</h3>${pgs.map(x=>l((x.t?hora(x.t)+' · ':'')+esc(x.c.nome)+' · '+fnome(x.f)+(x.pt?' (parte)':'')+(x.c.dia!==dia?' (conta de '+dbr(x.c.dia)+')':''),brl(x.v))).join('')}`;
   h+=`<h3>Por produto</h3>${r.prods.map(([n,x])=>l(x.q+'× '+esc(n),brl(x.v))).join('')||'<div style="color:#888">nada vendido</div>'}`;
   h+=`<button class="btn b1" id="rDias" style="width:100%;margin-top:16px">📅 Ver todos os dias</button>`;
-  $('#rBody').innerHTML=h;ligaGaveta(dia);
+  h+=`<p class="nota" id="rVer" style="text-align:center;margin-top:18px">App versão ${VERSAO}</p>`;
+  $('#rBody').innerHTML=h;ligaGaveta(dia,$('#rBody'));
   $('#rDias').onclick=async()=>{$('#resumo').classList.remove('on');if(!await pedirPin())return;donoAba='dias';verDia=null;arqDia=null;$('#dono').classList.add('on');renderDono()};
   const cx=(fechDe(dia)||{}).cx;
-  const t=`*Bar - resumo ${diaData().toLocaleDateString('pt-BR')}*\nPix: ${brl(r.pix)}\nDinheiro: ${brl(r.din)}${r.deb?'\nDébito: '+brl(r.deb):''}${r.cre?'\nCrédito: '+brl(r.cre):''}\n*Recebido: ${brl(r.pix+r.din+r.deb+r.cre)}*\nVendido hoje: ${brl(r.vend)} (${r.n} clientes)${r.casa?'\nConsumo da casa: '+brl(r.casa)+' ('+r.casaC.map(c=>c.nome).join(', ')+')':''}\nFicou devendo hoje: ${brl(r.novoDev.reduce((s,c)=>s+aPagar(c),0))}${r.novoDev.length?' ('+r.novoDev.map(c=>c.nome).join(', ')+')':''}\nTotal devendo: ${brl(r.dvTot)}${cx?`\n\n*Gaveta*\nDeveria ter: ${brl(cx.esp)}${cx.cont!=null?`\nContado: ${brl(cx.cont)} (${difTxt(cx.cont-cx.esp)})`:''}${cx.ret?`\nRetiradas: ${brl(cx.ret)}${cx.mot?' - '+cx.mot:''}`:''}`:''}\n\n*Produtos*\n${r.prods.map(([n,x])=>x.q+'x '+n+' = '+brl(x.v)).join('\n')}`;
+  const t=`*Bar - resumo ${diaData().toLocaleDateString('pt-BR')}*\nPix: ${brl(r.pix)}\nDinheiro: ${brl(r.din)}${r.deb?'\nDébito: '+brl(r.deb):''}${r.cre?'\nCrédito: '+brl(r.cre):''}\n*Recebido: ${brl(r.pix+r.din+r.deb+r.cre)}*\nVendido hoje: ${brl(r.vend)} (${r.n} clientes)${r.casa?'\nConsumo da casa: '+brl(r.casa)+' ('+r.casaC.map(c=>c.nome).join(', ')+')':''}\nFicou devendo hoje: ${brl(r.novoDev.reduce((s,c)=>s+aPagar(c),0))}${r.novoDev.length?' ('+r.novoDev.map(c=>c.nome).join(', ')+')':''}\nTotal devendo: ${brl(r.dvTot)}${cx?`\n\n*Gaveta*\nDeveria ter: ${brl(gavEsp(dia,cx))}${cx.cont!=null?`\nContado: ${brl(cx.cont)} (${difTxt(cx.cont-gavEsp(dia,cx))})`:''}${cx.ret?`\nRetiradas: ${brl(cx.ret)}${cx.mot?' - '+cx.mot:''}`:''}`:''}\n\n*Produtos*\n${r.prods.map(([n,x])=>x.q+'x '+n+' = '+brl(x.v)).join('\n')}`;
   $('#rZap').href='https://wa.me/?text='+encodeURIComponent(t);
   $('#resumo').classList.add('on');
 }
@@ -862,7 +865,7 @@ function renderProdutos(){
       x.combo=l;salvar();toast('Combo salvo: '+x.nome);if(B.querySelectorAll('[data-cbx]').length>1)cx.outerHTML=`<div class="gm"><span>combo: ${esc(comboTxt(l))} ✓ salvo</span></div>`;else renderDono()}});
   if(focoDono){const f=B.querySelector(focoDono);focoDono=null;if(f){f.scrollIntoView({block:'center'});f.focus();f.select()}}
   $('#dBody').insertAdjacentHTML('beforeend',`<h3 style="margin:22px 0 6px;font-size:14px;color:#888;text-transform:uppercase">Segurança dos dados</h3>
-   <p style="color:#666;font-size:14px;margin:0 0 8px">Último backup: <b>${esc(ultimoBk()||'nunca')}</b>. Se o aparelho quebrar, abra o app em outro: o que já subiu aparece sozinho. O backup é a reserva: guarde o arquivo no WhatsApp ou no Drive. Restaurar só traz o que falta, não apaga nada.</p>
+   <p style="color:#666;font-size:14px;margin:0 0 8px">Último backup: <b>${esc(ultimoBk()||'nunca')}</b>. Se o aparelho quebrar, abra o app em outro: o que já subiu aparece sozinho. O backup é a reserva: guarde o arquivo no WhatsApp ou no Drive. Restaurar só traz o que falta, não apaga nada. App versão ${VERSAO}.</p>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <button class="btn b4" id="dBk">Enviar backup</button>
     <button class="btn b1" id="dRest">Restaurar backup</button>
@@ -876,6 +879,7 @@ function renderProdutos(){
 
 /* ----- backup: arquivo de texto (JSON dentro) com tudo o que está no aparelho; conta arquivada vai só nos totais do dia -----
  É .txt porque o Chrome não deixa compartilhar .json: o arquivo ficaria só no próprio tablet. */
+const VERSAO=34; // igual ao CACHE do sw.js (o conferir.js confere). Aparece no Fechar dia e na Área do dono: correção de dois aparelhos só vale com todos na mesma versão.
 const BKK='bar_ultimo_backup', BKD='bar_backup_dia'; // BKD: hora do último backup que saiu do aparelho
 const ultimoBk=()=>{try{return localStorage.getItem(BKK)}catch(e){return null}};
 async function enviarBackup(){
@@ -1226,8 +1230,10 @@ function gavetaHtml(d){
    <label>Motivo das retiradas</label><input data-g="mot" maxlength="200" value="${esc(x.mot||'')}"><label>Contei na gaveta</label><input data-g="cont" inputmode="decimal" placeholder="R$" value="${v('cont')}">
    <div class="gres"></div><button class="btn b3 gok" style="width:100%;margin-top:10px">${x.t?'Atualizar fechamento':'Guardar fechamento'}</button>${x.t?`<p class="nota">Guardado ${dbr(dstr(new Date(x.t)))} às ${hora(x.t)}.</p>`:''}</div>`;
 }
-function ligaGaveta(d){
-  const B=document.querySelector(`[data-gav="${d}"]`);if(!B)return;const val=k=>B.querySelector(`[data-g=${k}]`).value;
+/* quanto deveria ter na gaveta: sempre calculado na hora. Venda ou reabertura em dinheiro depois de guardar muda o número. */
+const gavEsp=(d,cx)=>Math.round(((cx.troco||0)+totDe(d).din-(cx.ret||0))*100)/100;
+function ligaGaveta(d,R){ // R = a tela que acabou de ser desenhada: o Fechar dia escondido tem outra gaveta do mesmo dia
+  const B=R.querySelector(`[data-gav="${d}"]`);if(!B)return;const val=k=>B.querySelector(`[data-g=${k}]`).value;
   const calc=()=>{const din=totDe(d).din,tr=numBr(val('troco'))||0,re=numBr(val('ret'))||0,co=numBr(val('cont')),esp=Math.round((tr+din-re)*100)/100;
     B.querySelector('.gres').innerHTML=`Deveria ter <b>${brl(esp)}</b><br><small style="color:#777">troco + ${brl(din)} recebidos em dinheiro − retiradas</small>`+(co!=null&&!isNaN(co)?`<br>Contado ${brl(co)}: <b>${difTxt(co-esp)}</b>`:'');return esp};
   B.querySelectorAll('input').forEach(i=>i.oninput=calc);calc();
@@ -1275,7 +1281,7 @@ function renderDias(){
       h+=`<div class="dmes"><span>${MES[+mes.slice(5)-1]} ${mes.slice(0,4)}</span><span>${brl(sm(tt.map(x=>x.vend)))}</span></div><div class="nota" style="margin:0 0 4px">${tt.filter(x=>x.n).length} dia(s) com venda · recebido ${brl(sm(tt.map(recT)))} (Pix ${brl(sm(tt.map(x=>x.pix)))} · dinheiro ${brl(sm(tt.map(x=>x.din)))} · cartão ${brl(sm(tt.map(x=>sm([x.deb,x.cre]))))})</div>`}
     const t=totDe(d), f=fechDe(d), cx=f&&f.cx;
     h+=`<div class="dd" data-dia="${d}"><div><b>${nomeDia(d)}</b>${d===dia?' · hoje':''}<small>${t.n} conta(s) · recebido ${brl(recT(t))}${t.dev?' · devendo '+brl(t.dev):''}${t.ab?' · '+t.ab+' aberta(s)':''}</small></div>
-      <div class="r"><b>${brl(t.vend)}</b><small>${cx?(cx.cont!=null?'gaveta: '+difTxt(cx.cont-cx.esp):'caixa fechado'):d<dia?'sem fechar o caixa':''}</small></div></div>`});
+      <div class="r"><b>${brl(t.vend)}</b><small>${cx?(cx.cont!=null?'gaveta: '+difTxt(cx.cont-gavEsp(d,cx)):'caixa fechado'):d<dia?'sem fechar o caixa':''}</small></div></div>`});
   h+=`<p class="nota">Vendido = o que os clientes consumiram nas contas abertas no dia. Recebido = Pix + dinheiro + cartão que entrou no dia, inclusive de contas de outros dias.</p></div>`;
   $('#dBody').innerHTML=h;
   $('#dBody').querySelectorAll('[data-dia]').forEach(b=>b.onclick=()=>{verDia=b.dataset.dia;arqDia=null;renderDias();$('#dBody').scrollTop=0});
@@ -1296,7 +1302,7 @@ function renderUmDia(d){
   h+=`<h3>Contas do dia · ${dc.length}</h3>${dc.map(c=>conta(c)).join('')||'<div class="nota">'+(f&&f.arq&&!fora.length?'As contas pagas estão no banco.':'Nenhuma conta.')+'</div>'}`;
   if(outras.length)h+=`<h3>Contas de outros dias pagas neste dia</h3>${outras.map(x=>lnh(esc(x.c.nome)+' · '+dbr(x.c.dia)+' · '+fnome(x.f)+(x.pt?' (parte)':''),brl(x.v))).join('')}`;
   h+=`<h3>Por produto</h3>${(t.prods||[]).map(p=>lnh(p[1]+'× '+esc(p[0]),brl(p[2]))).join('')||'<div class="nota">nada vendido</div>'}</div>`;
-  $('#dBody').innerHTML=h;ligaGaveta(d);
+  $('#dBody').innerHTML=h;ligaGaveta(d,$('#dBody'));
   $('#ddVolta').onclick=()=>{verDia=null;arqDia=null;renderDias()};
   if($('#ddBaixa'))$('#ddBaixa').onclick=()=>baixaDia(d);
 }
@@ -1443,7 +1449,7 @@ function renderFunc(){
 let verCli=null, cliArq=null, buscaCli='';
 function renderClientes(){
   if(verCli)return renderFicha();
-  const L=todosClientes().filter(o=>!o.x.casa), q=normal(buscaCli), dq=telD(buscaCli); // funcionários ficam na aba deles
+  const L=todosClientes().filter(o=>!o.x.casa||o.dev>0), q=normal(buscaCli), dq=telD(buscaCli); // funcionários ficam na aba deles, menos quem ainda deve
   const f=L.filter(o=>!buscaCli.trim()||(q&&nomesDe(o.x).some(n=>n.includes(q)))||(dq.length>=3&&telD(o.x.tel).includes(dq)));
   const dv=f.filter(o=>o.dev>0).sort((a,b)=>b.dev-a.dev), resto=f.filter(o=>!o.dev).sort((a,b)=>b.ult-a.ult);
   const lin=o=>`<div class="dd" data-ck="${esc(o.k)}"><div><b>${esc(o.x.nome)}</b><small>${o.x.tel?'📱 '+telFmt(o.x.tel)+' · ':''}${o.cs.length} conta(s)${o.cs.length?' · última '+dbr(o.cs[0].dia):''}</small></div><div class="r"><b${o.dev?' style="color:#b3261e"':''}>${brl(o.dev||o.gasto)}</b><small>${o.dev?'devendo':'gastou'}</small></div></div>`;
@@ -1654,9 +1660,9 @@ async function ligar(k,auto){
   if(antes===k&&sync.ligado){toast('Este celular já está ligado ✓',2500);sincroniza();return}
   if(!auto&&!confirm((trocou?'Trocar a ligação deste celular para outro bar?':'Ligar este celular ao bar online?')+'\nPreços, produtos e contas aparecem em todos os celulares ligados.'))return;
   const n=contas.length;let manda=true;
-  if(n)manda=confirm('Este celular tem '+n+' conta(s).\n\nOK = juntar com as do bar\nCancelar = são testes, não enviar');
+  if(n&&!auto)manda=confirm('Este celular tem '+n+' conta(s).\n\nOK = juntar com as do bar\nCancelar = são testes, não enviar');
   const np=produtos.filter(p=>p.preco>0).length;let mandaP=true;
-  if(np)mandaP=confirm('Este celular tem '+np+' preço(s) preenchido(s).\n\nOK = são os preços certos do bar, enviar\nCancelar = zerar neste celular');
+  if(np&&!auto)mandaP=confirm('Este celular tem '+np+' preço(s) preenchido(s).\n\nOK = são os preços certos do bar, enviar\nCancelar = zerar neste celular');
   rodando=true;toast('Ligando…',8000);
   try{
     if(!auto)localStorage.setItem(CHK,k);

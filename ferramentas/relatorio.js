@@ -20,7 +20,7 @@ const { comBackup, data } = require('./dados');
       cs.forEach(c => c.itens.forEach(i => { if (i.t) { const h = new Date(i.t).getHours(); hr[h] = sm([hr[h], i.preco]); } }));
       return {
         periodo: { de: a, ate: b }, resumo: res(A), periodo_anterior: { de: menos(a, n), ate: menos(a, 1), ...res(B) },
-        dias: A.ts.map(([d, t]) => { const cx = (fechDe(d) || {}).cx; return { dia: d, semana: DSEM[new Date(d + 'T12:00:00').getDay()], vendido: t.vend, recebido: recT(t), contas: t.n, ficou_devendo: t.dev, consumo_casa: t.casa || 0, gaveta: !cx ? 'não fechou o caixa' : cx.cont == null ? 'não contou' : difTxt(cx.cont - cx.esp) }; }),
+        dias: A.ts.map(([d, t]) => { const cx = (fechDe(d) || {}).cx; return { dia: d, semana: DSEM[new Date(d + 'T12:00:00').getDay()], vendido: t.vend, recebido: recT(t), contas: t.n, ficou_devendo: t.dev, consumo_casa: t.casa || 0, gaveta: !cx ? 'não fechou o caixa' : cx.cont == null ? 'não contou' : difTxt(cx.cont - gavEsp(d, cx)) }; }),
         produtos: A.prods.map(([nome, q, v]) => { const p = achar(nome), ct = custoVend(nome, q, a, b), c = ct === null ? null : ct / q; return { nome, q, vendido: sm([v]), preco: p ? p.preco : null, custo_unitario: c === null ? null : sm([c]), margem_pct: c === null || !v ? null : Math.round((1 - q * c / v) * 100), lucro_estimado: c === null ? null : sm([v - q * c]) }; }),
         vendido_por_hora: hr, sai_junto: juntos(cs),
         total_devendo: sm(devendo().map(aPagar)),
