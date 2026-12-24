@@ -492,4 +492,64 @@ for (const [nome, tela] of [['deitado', { width: 1280, height: 800 }], ['deitado
     await a.toque('#bVolta'); await a.toque('#bVolta'); await a.toque('#bResumo'); await confere('fechar-dia');
   });
 
+/* ===== revisão de 24/12/2026 (v33) ===== */
+caso('banco', 'aparelho que trabalhou sem ligar no banco junta as contas sozinho, sem perguntar', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.sinc();
+  await a.ve(() => { sync = { ligado: false, desde: 0, base: {} }; }); a.rede = false; // como um tablet novo que abriu com o banco fora do ar
+  await a.abre('Ana'); await a.lanca('Original', 2); await a.toque('#bVolta'); await a.abre('Beto'); await a.lanca('Coxinha'); await a.toque('#bVolta');
+  a.rede = true; a.responde = false; const antes = a.avisos.length; // se aparecesse pergunta, o Voltar do Android responderia "Cancelar"
+  await a.ve(() => ligar(chave(), true)); await a.p.waitForFunction(() => sync.ligado && !rodando, null, { polling: 50 }); await a.sinc();
+  A.equal(a.avisos.length, antes, 'apareceu pergunta: ' + a.avisos.slice(antes).join(' / '));
+  A.deepEqual((await a.ve(() => contas.map(c => c.nome + ':' + c.itens.length))).sort(), ['Ana:2', 'Beto:1']);
+  const b = await novo(); await b.sinc(); A.equal((await b.conta('Ana')).itens.length, 2); A.equal((await b.conta('Beto')).itens.length, 1);
+}, { ...online, desde: 33 });
+caso('caixa', 'gaveta fecha por Dias mesmo depois de o Fechar dia ter sido aberto', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Um'); await a.lanca('Coca-Cola', 5); await a.fechar(); await a.paga('dinheiro');
+  await a.toque('#bResumo'); await a.toque('#rDias'); await a.toque('#dBody [data-dia]');
+  await a.p.fill('#dBody [data-g="troco"]', '100'); await a.p.fill('#dBody [data-g="cont"]', '150');
+  A.match(await a.p.innerText('#dBody .gres'), /Deveria ter R\$\s150,00/); await a.toque('#dBody .gok');
+  const cx = await a.ve(() => (fechDe(hoje()) || {}).cx); A.equal(cx && cx.cont, 150); A.equal(cx.troco, 100);
+}, { desde: 33 });
+caso('caixa', 'gaveta guardada deixa de "bater" se entra mais dinheiro depois', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Um'); await a.lanca('Coca-Cola', 5); await a.fechar(); await a.paga('dinheiro');
+  await a.toque('#bResumo'); await a.p.fill('#rBody [data-g="troco"]', '100'); await a.p.fill('#rBody [data-g="cont"]', '150'); await a.toque('#rBody .gok'); await a.toque('#rVolta');
+  await a.abre('Dois'); await a.lanca('Coca-Cola', 2); await a.fechar(); await a.paga('dinheiro'); await a.toque('#bResumo');
+  const zap = decodeURIComponent(await a.p.getAttribute('#rZap', 'href')).replace(/\s/g, ' ');
+  A.match(zap, /Deveria ter: R\$ 170,00/); A.match(zap, /Contado: R\$ 150,00 \(faltou R\$ 20,00\)/);
+  await a.toque('#rDias'); A.match((await a.p.innerText('#dBody .dd')).replace(/\s/g, ' '), /gaveta: faltou R\$ 20,00/);
+}, { desde: 33 });
+caso('caixa', 'aviso do Reabrir diz só o que sai do caixa quando uma parte foi paga antes', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Rita'); await a.lanca('Coca-Cola', 10); await a.fechar();
+  await parte(a, '40', 'pix'); await a.toque('#fechar [data-x="volta"]'); await a.paga('dinheiro');
+  await a.toque('#folha .linha.pago'); await a.passa(500); await a.toque('#bFechar');
+  const t = a.avisos[a.avisos.length - 1].replace(/\s/g, ' '); A.match(t, /O pagamento de R\$ 60,00 sai do caixa/); A.match(t, /A parte de R\$ 40,00 paga antes continua/);
+  const d = await a.dia(); A.equal(d.pix, 40); A.equal(d.din, 0);
+}, { desde: 33 });
+caso('caixa', 'funcionário que ficou devendo continua em "Quem me deve"', async ({ novo }) => {
+  const a = await novo(); await a.precos(P);
+  for (const [n, q] of [['Michel', 5], ['Zeca', 3]]) { await a.abre(n); await a.lanca('Coca-Cola', q); await a.fechar(); await a.toque('#fechar [data-f="dev"]'); }
+  await a.toque('#bDono'); await a.toque('[data-aba="func"]'); await a.p.fill('#fuN', 'Michel'); await a.toque('#fuOk');
+  await a.toque('[data-aba="clientes"]'); A.match((await a.p.innerText('#dBody')).replace(/\s/g, ' '), /QUEM ME DEVE · R\$ 80,00/i);
+}, { desde: 33 });
+caso('geral', 'a versão do app aparece no Fechar dia', async ({ novo }) => {
+  const a = await novo(); await a.toque('#bResumo'); const v = await a.ve(() => VERSAO); A.ok(v >= 33); A.equal(await a.p.innerText('#rVer'), 'App versão ' + v);
+}, { desde: 33 });
+caso('banco', 'relógio adiantado no outro aparelho: o pagamento depois da reabertura não some', async ({ novo }) => {
+  const [a, b] = await dupla(novo); await mesa(a, b, 'Xis'); await entra(a); await a.paga('dinheiro'); await a.sinc(); await b.sinc();
+  await b.ve(() => { const real = Date.now; Date.now = () => real() + 600e3; }); // tablet B 10 minutos adiantado
+  await b.toque('#folha .linha.pago'); await b.passa(500); await b.toque('#bFechar'); await b.sinc(); await a.sinc(); A.equal((await a.conta('Xis')).status, 'aberta');
+  await a.passa(120e3); await b.passa(120e3); b.rede = false;
+  await a.toque('#folha .linha'); await a.passa(500); await a.fechar(); await a.paga('pix'); await a.sinc();
+  await b.ve(() => { const c = contas.find(c => c.nome === 'Xis'), agora = Date.now(); c.extra = [...(c.extra || []), { v: 5, f: 'debito', dia: hoje(), t: agora, pt: 1 }]; evento(c, { t: agora, k: 'pagou', f: 'debito', v: 5, pt: 1 }); salvar(); });
+  await b.passa(3000); b.rede = true; await b.sinc(); await a.sinc(); await b.sinc(); await a.sinc();
+  for (const x of [a, b]) A.equal((await x.conta('Xis')).status, 'paga');
+}, { ...online, desde: 33 });
+caso('tablet', 'busca de produto mostra o resultado sem rolar, e Dividir por itens mantém os botões de pagar à vista', async ({ novo }) => {
+  const a = await novo({ tela: { width: 1280, height: 800 } }); await a.precos(P); await a.abre('Busca'); await a.lanca('Original'); await a.p.fill('#pBusca', 'co');
+  const vis = s => a.ve(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, s);
+  A.equal(await vis('#pRes [data-p]'), true, 'resultado da busca fora da tela');
+  await a.p.fill('#pBusca', ''); await a.lanca('Coca-Cola', 30); await a.fechar(); await a.toque('#fechar [data-x="parte"]'); await a.toque('#fechar [data-x="its"]');
+  A.equal(await vis('#fechar [data-f="pix"]'), true, 'botão Pix fora da tela com 31 itens');
+}, { desde: 33 });
+
 module.exports = casos;
