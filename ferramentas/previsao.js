@@ -110,11 +110,15 @@ if (require.main === module) (async () => {
   await comBackup(arg[0], async (a, gerado) => {
     const d = await a.ve(() => {
       const h = hoje(), ds = diasTodos().sort().map(dia => {
-        const qtd = {}; (totDe(dia).prods || []).forEach(([n, q]) => { qtd[n] = (qtd[n] || 0) + q; });
-        contas.filter(c => c.dia === dia && c.status === 'casa').forEach(c => c.itens.forEach(i => { qtd[i.nome] = (qtd[i.nome] || 0) + 1; })); // a casa também gasta estoque
+        const qtd = {}, poe = (n, q) => { const c = (produtos.find(p => p.nome === n) || {}).combo; if (!c) qtd[n] = (qtd[n] || 0) + q; else c.forEach(([id, k]) => { const p = produtos.find(p => p.id === id); if (p) qtd[p.nome] = (qtd[p.nome] || 0) + q * k; }); }; // combo: conta os produtos que vêm nele
+        const vivos = contas.filter(c => c.dia === dia && c.status !== 'casa').flatMap(c => c.itens), combos = {};
+        const item = i => { if (!i.cb) return poe(i.nome, 1); i.cb.forEach(([id, k]) => { const p = produtos.find(p => p.id === id); if (p) qtd[p.nome] = (qtd[p.nome] || 0) + k; }); }; // cb: o que saiu mesmo naquela venda
+        vivos.filter(i => i.cb).forEach(i => { combos[i.nome] = (combos[i.nome] || 0) + 1; item(i); });
+        (totDe(dia).prods || []).forEach(([n, q]) => { if (q > (combos[n] || 0)) poe(n, q - (combos[n] || 0)); });
+        contas.filter(c => c.dia === dia && c.status === 'casa').forEach(c => c.itens.forEach(item)); // a casa também gasta estoque
         return { dia, qtd };
       }).filter(d => Object.keys(d.qtd).length && !(d.dia === h && abertas().some(c => c.dia === h))).slice(-60); // hoje só conta se as contas já fecharam
-      return { hoje: h, dias: ds, produtos: produtos.map(p => ({ nome: p.nome, tem: estoqueDe(p.id), min: p.min || 0, custo: p.custo > 0 ? p.custo : null })) };
+      return { hoje: h, dias: ds, produtos: produtos.filter(p => !p.combo).map(p => ({ nome: p.nome, tem: estoqueDe(p.id), min: p.min || 0, custo: p.custo > 0 ? p.custo : null })) };
     });
     console.log(JSON.stringify({ backup_de: gerado, ...preve(d, { aberturas: abre && abre.split(',').map(data), movimento: !mov ? 1 : mov.includes('=') ? Object.fromEntries(mov.split(',').map(x => { const [d, n] = x.split('='); return [data(d), +n]; })) : +mov, fora: fora ? fora.split(',').map(data) : [], acabou: acabou ? JSON.parse(acabou) : {}, fardos: far ? JSON.parse(far) : {} }) }, null, 1));
   });

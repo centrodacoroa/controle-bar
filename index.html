@@ -62,6 +62,8 @@ button{font-family:inherit}
 .prod{border:2px solid #e4e4de;border-radius:14px;background:#fff;padding:10px 4px;font-size:15px;font-weight:700;min-height:86px;position:relative;color:#1d1d1b}
 .prod .e{display:block;font-size:26px}
 .prod .p{display:block;font-weight:400;color:#1f5c3a;font-size:14px}
+#pForm .cx>div:last-child{position:sticky;bottom:0;background:#f6f3e6;padding:8px 0}
+.prod .fim,.cat .fim{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#b3261e;color:#fff;border-radius:12px;padding:2px 8px;font-size:13px;font-weight:700}.prod.acabou .fi,.prod.acabou .e{opacity:.35}
 .prod .q{position:absolute;top:-8px;right:-6px;background:#1f5c3a;color:#fff;border-radius:12px;min-width:24px;padding:2px 6px;font-size:14px}
 .prod:active,.cat:active{background:#d7eadf;transform:scale(.97)}
 .tit{font-size:13px;color:#888;text-transform:uppercase;font-weight:700;margin:2px 2px 8px}
@@ -129,6 +131,8 @@ a.cobra{flex:none;background:#1f8f4e;color:#fff;border-radius:10px;padding:9px 1
 .cx label{display:block;font-size:13px;color:#666;margin:6px 0 2px}
 .cx select,.cx input{width:100%;font-size:17px;padding:10px;border:1px solid #ccc;border-radius:10px;background:#fff}
 .nota{font-size:13px;color:#777;margin:6px 0}
+.cbl{display:grid;grid-template-columns:1fr 70px 44px;gap:6px;margin-bottom:6px}.cbl input{text-align:center}.cbl button{border:0;border-radius:8px;background:#eee;font-size:16px;min-height:44px}
+.cx label.cbx{display:flex;align-items:center;gap:10px;font-size:16px;color:#1f5c3a;font-weight:700;min-height:44px}.cx label.cbx input{width:24px;height:24px;flex:none}
 .mv{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}.mv span{flex:1}
 .gcat{background:#f6f3e6;border-radius:12px;padding:8px;margin:0 0 12px}
 .gh{display:flex;gap:6px;align-items:center;margin-bottom:6px}
@@ -446,7 +450,27 @@ const precoTxt=p=>p.preco>0?brl(p.preco):'sem preço';
 function completaPrecos(){contas.forEach(c=>{if(c.status!=='paga'||c.pagoV!==undefined)c.itens.forEach(i=>{if(!i.sp)return;const p=produtos.find(x=>x.id===i.p);if(p&&p.preco>0)i.preco=p.preco})})}
 const semPreco=c=>[...new Set(c.itens.filter(i=>i.sp&&!(i.preco>0)).map(i=>i.nome))];
 const emoDe=p=>p.e||(cats.find(c=>c.id===p.cat)||{}).e||'📦';
-const optsProd=sel=>porCat().filter(g=>g.itens.length).map(g=>`<optgroup label="${esc(g.e+' '+g.nome)}">${g.itens.map(x=>`<option value="${x.id}"${x.id===sel?' selected':''}>${esc(x.nome)}</option>`).join('')}</optgroup>`).join('');
+/* ----- combo: um produto que baixa o estoque de outros -----
+ produto.combo = [[id,quantidade],…]; ao lançar, o item guarda a cópia em cb: mudar o combo depois não mexe no que já foi vendido.
+ O combo não tem estoque próprio: acaba quando acaba um dos produtos dele. */
+const limpaCombo=l=>(Array.isArray(l)?l:[]).filter(x=>Array.isArray(x)&&ID.test(x[0]||'')&&Number.isInteger(x[1])&&x[1]>0&&x[1]<100).map(x=>[x[0],x[1]]);
+const gasta=(i,pid)=>i.cb?i.cb.reduce((s,x)=>s+(x[0]===pid?x[1]:0),0):i.p===pid?1:0; // quantas unidades de pid este item tirou do estoque
+const trocaCb=(l,troca)=>l.map(x=>[troca[x[0]]||x[0],x[1]]);
+const custoDe=p=>{if(!p)return null;if(!p.combo)return p.custo>0?p.custo:null;const l=p.combo.map(([id,q])=>{const x=produtos.find(y=>y.id===id);return x&&x.custo>0?x.custo*q:null});return l.includes(null)?null:l.reduce((a,b)=>a+b,0)};
+/* custo do que foi vendido com este nome no período. Combo: vale o que saiu em cada venda (cb); dia arquivado, o combo de hoje */
+const custoVend=(n,q,a,b)=>{const p=produtos.find(x=>x.nome===n), hj=custoDe(p), l=contas.filter(c=>c.dia>=a&&c.dia<=b&&c.status!=='casa').flatMap(c=>c.itens.filter(i=>i.cb&&i.nome===n)).map(i=>custoDe({combo:i.cb}));
+  if(l.includes(null)||(l.length<q&&hj===null))return null;return sm([...l,Math.max(0,q-l.length)*(hj||0)])};
+const acabou=p=>p.combo?p.combo.some(([id,q])=>{const t=estoqueDe(id);return t!==null&&t<q}):(t=>t!==null&&t<=0)(estoqueDe(p.id));
+const comboTxt=l=>l.map(([id,q])=>q+' '+((produtos.find(p=>p.id===id)||{}).nome||'(produto apagado)')).join(' + ');
+const linhaCombo=(id,q)=>`<div class="cbl"><select aria-label="Produto do combo"><option value="">— escolha —</option>${optsProd(id)}</select><input inputmode="numeric" aria-label="Quantidade" value="${q||1}"><button type="button" aria-label="Tirar do combo">✕</button></div>`;
+function ligaCombo(cx,l){const mais=(id,q)=>{const d=document.createElement('div');d.innerHTML=linhaCombo(id,q);const e=d.firstChild;e.querySelector('button').onclick=()=>e.remove();cx.querySelector('.cbls').appendChild(e)};
+  (l.length?l:[[],[]]).forEach(x=>mais(x[0],x[1]));cx.querySelector('.cbm').onclick=()=>mais()}
+function leCombo(cx){const m=new Map();
+  for(const e of cx.querySelectorAll('.cbl')){const id=e.querySelector('select').value,q=numQ(e.querySelector('input').value);if(!id)continue;
+    if(!(q>0&&q<100)){toast('Quantidade do combo: só números',2500);return null}m.set(id,(m.get(id)||0)+q)}
+  if([...m.values()].some(q=>q>99)){toast('No combo, no máximo 99 de cada produto',2500);return null}
+  if([...m.values()].reduce((a,b)=>a+b,0)<2){toast('Escolha os produtos do combo',2500);return null}return limpaCombo([...m])}
+const optsProd=sel=>porCat().map(g=>({...g,itens:g.itens.filter(p=>!p.combo)})).filter(g=>g.itens.length).map(g=>`<optgroup label="${esc(g.e+' '+g.nome)}">${g.itens.map(x=>`<option value="${x.id}"${x.id===sel?' selected':''}>${esc(x.nome)}</option>`).join('')}</optgroup>`).join('');
 /* faixa "Mais pedidos": os 6 que mais venderam nos últimos 4 dias com venda; completa com os padrões */
 function maisPedidos(){
   const ds=diasMov(), n={}, existe=new Set(produtos.map(p=>p.id));
@@ -557,7 +581,7 @@ const digitando=()=>{const a=document.activeElement;return !!(a&&a.dataset&&a.da
 let buscaProd=''; // busca de produto na conta (antes de cadastrar um novo)
 function resBusca(){const q=normal(buscaProd);if(!q)return '';
   const l=produtos.filter(p=>normal(p.nome).includes(q)).sort((a,b)=>(vendaN[b.id]||0)-(vendaN[a.id]||0)).slice(0,9);
-  return l.length?`<div class="prods" style="margin-top:8px">${l.map(p=>`<button class="prod${p.foto?' cf':''}" data-p="${p.id}">${p.foto?imgFoto(p):`<span class="e">${esc(emoDe(p))}</span>`}${esc(p.nome)}<span class="p">${precoTxt(p)}</span></button>`).join('')}</div>`
+  return l.length?`<div class="prods" style="margin-top:8px">${l.map(p=>`<button class="prod${p.foto?' cf':''}${acabou(p)?' acabou':''}" data-p="${p.id}">${p.foto?imgFoto(p):`<span class="e">${esc(emoDe(p))}</span>`}${esc(p.nome)}<span class="p">${precoTxt(p)}</span>${acabou(p)?'<span class="fim">acabou</span>':''}</button>`).join('')}</div>`
     :'<div class="nota" style="margin:8px 2px">Nenhum produto com esse nome. Cadastre abaixo.</div>'}
 let verHist=false, fx=null, verTel=false; // fx = pagando uma parte: {} valor escrito · {n,feitos} dividir por n · {its:Set} itens marcados
 /* total escondido: o cliente vê a tela, e ver quanto já gastou pode frear o consumo. Só aparece no "Ver total" (some sozinho em 6 s)
@@ -588,7 +612,8 @@ function renderConta(){
   const colA=h;h='';
   if(!trav&&!fecharAberto()){const cont={};c.itens.forEach(i=>cont[i.p]=(cont[i.p]||0)+1); // pagando: produtos somem (não lança sem querer)
     const bq=n=>n?`<span class="q">${n}</span>`:'';
-    const btn=(p,emo)=>`<button class="prod${p.foto?' cf':''}" data-p="${p.id}">${p.foto?imgFoto(p):emo?`<span class="e">${esc(emoDe(p))}</span>`:''}${esc(p.nome)}<span class="p">${precoTxt(p)}</span>${bq(cont[p.id])}</button>`;
+    const fim=p=>acabou(p)?'<span class="fim">acabou</span>':''; // só avisa: continua lançando, a contagem pode estar errada
+    const btn=(p,emo)=>`<button class="prod${p.foto?' cf':''}${acabou(p)?' acabou':''}" data-p="${p.id}">${p.foto?imgFoto(p):emo?`<span class="e">${esc(emoDe(p))}</span>`:''}${esc(p.nome)}<span class="p">${precoTxt(p)}</span>${fim(p)}${bq(cont[p.id])}</button>`;
     const top=topIds.map(id=>produtos.find(p=>p.id===id)).filter(Boolean);
     if(top.length)h+=`<div class="tit">Mais pedidos</div><div class="prods">${top.map(p=>btn(p,1)).join('')}</div>`;
     const gs=vendaveis(), ia=gs.findIndex(g=>g.id===catAberta);
@@ -596,7 +621,7 @@ function renderConta(){
     const nc=NCOL(), ins=ia<0?-1:Math.min(Math.floor(ia/nc)*nc+nc-1,gs.length-1); // painel entra logo abaixo da linha da categoria tocada
     h+=`${gs.length?'<div class="tit" style="margin-top:16px">Categorias</div>':''}<div class="cats">${gs.map((g,i)=>{
       const n=g.itens.reduce((s,p)=>s+(cont[p.id]||0),0);
-      let b=`<button class="cat${i===ia?' on':''}" data-c="${g.id}"><span class="e">${esc(g.e)}</span>${esc(g.nome)}${g.itens.length===1?`<span class="p">${precoTxt(g.itens[0])}</span>`:''}${bq(n)}</button>`;
+      let b=`<button class="cat${i===ia?' on':''}" data-c="${g.id}"><span class="e">${esc(g.e)}</span>${esc(g.nome)}${g.itens.length===1?`<span class="p">${precoTxt(g.itens[0])}</span>${fim(g.itens[0])}`:''}${bq(n)}</button>`;
       if(i===ins){const a=gs[ia];b+=`<div class="abre">${a.itens.map(p=>btn(p,0)).join('')}</div>`}
       return b}).join('')}</div><div class="tit" style="margin-top:16px">Buscar produto</div><input id="pBusca" data-g="busca" class="bprod" placeholder="🔍 Nome do produto" autocomplete="off" value="${esc(buscaProd)}"><div id="pRes">${resBusca()}</div><button class="gadd" id="cNovo" style="margin-top:14px">+ Cadastrar produto que faltou</button>`}
   const B=$('#sBody'), rol=['.colA','.colB'].map(k=>(B.querySelector(k)||{}).scrollTop||0);
@@ -652,7 +677,7 @@ function lancar(pid,el){
   const p=produtos.find(x=>x.id===pid);if(!p)return;
   ultimo=pid;ultimoT=agora;
   evento(c,{t:agora,k:'+',n:p.nome}); // antes do push: conta antiga monta o histórico com os itens de antes
-  c.itens.push({p:p.id,nome:p.nome,preco:p.preco>0?p.preco:0,t:agora,...(p.preco>0?{}:{sp:1})});c.t=agora;
+  c.itens.push({p:p.id,nome:p.nome,preco:p.preco>0?p.preco:0,t:agora,...(p.preco>0?{}:{sp:1}),...(p.combo?{cb:p.combo.map(x=>[...x])}:{})});c.t=agora;
   salvar();semPulo(el,renderConta);toast('+1 '+p.nome);if(navigator.vibrate)navigator.vibrate(20);
 }
 $('#bVolta').onclick=()=>{
@@ -690,6 +715,11 @@ function renderFechar(){
   const rs=aPagar(c), pg=pagoTot(c), v=valParte(c);
   const bts=[['debito','b5',CARTAO('#8a6fd1')],['credito','b6',CARTAO('#4a2a8c')],['pix','bpix',PIX_SVG],['dinheiro','b3',NOTA]].map(([k,cl,ic])=>`<button class="btn fp ${cl}" data-f="${k}"><span class="fn">${ic}${cap(fnome(k))}</span></button>`).join(''); // sem valor no botão: o valor fica uma vez só, em cima
   const troco=`<div class="w troco"><span>Cliente deu (dinheiro)</span><input id="fDeu" data-g="deu" inputmode="decimal" placeholder="R$"><b id="fTr"></b></div>`;
+  if(fx&&fx.dev){
+    f.innerHTML=`<div class="w ftot"><span>Vai ficar devendo</span><b>${brl(rs)}</b></div><div class="fi w">Celular de ${esc(c.nome)}, para cobrar pelo WhatsApp depois:</div><input class="fv w" id="fTel" data-g="telDev" inputmode="tel" placeholder="(21) 99999-9999" value="${esc(fx.tel||'')}"><button class="btn b3 w" id="fTelOk">Salvar e deixar devendo</button><button class="btn b1 w" id="fTelNao">Sem celular, deixar devendo</button><button class="btn volta w" id="fTelX">← Voltar</button>`;
+    $('#fTel').oninput=()=>{fx.tel=$('#fTel').value}; // a tela pode ser refeita (item de outro aparelho): o número fica
+    $('#fTelOk').onclick=()=>{if(Date.now()-pagouT<700)return;const n=$('#fTel').value;if(!telD(n)){toast('Escreva o celular ou toque em "Sem celular"',2500);return}if(poeTel(c.nome,n))pagar(c,'dev',1)};
+    $('#fTelNao').onclick=()=>pagar(c,'dev',1);$('#fTelX').onclick=()=>{if(document.activeElement)document.activeElement.blur();fx=null;renderFechar()};return}
   let h='';
   if(!fx){
     h+=`<div class="w ftot"><span>${c.status==='paga'?'Falta cobrar':'A pagar'}</span><b id="fAgora">${brl(v)}</b></div>`+(pg&&c.status!=='paga'?`<div class="w fsub">já pagou ${brl(pg)} de ${brl(total(c))}</div>`:'');
@@ -715,12 +745,14 @@ function renderFechar(){
     if(x==='reabrir'){if(confirm(txtReabrir(c)))reabrirConta(c)}else if(x==='parte'||x==='valor'){fx={};renderFechar()}else if(x==='its'){fx={its:new Set()};renderFechar()}else if(x==='volta'){fx=null;renderFechar()}});
   f.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>pagar(c,b.dataset.f));
 }
-function pagar(c,k){
+function pagar(c,k,semCel){
   if(Date.now()-pagouT<700)return;pagouT=Date.now(); // toque duplo não cobra duas pessoas
   if(document.activeElement)document.activeElement.blur(); // iPad: o campo continuaria com foco e a tela ficaria com o valor velho
   const f=$('#fechar'), agora=Date.now(), sai=()=>{salvar();f.classList.remove('on');fx=null;$('#bVolta').onclick()};
   // outro celular mexeu na conta enquanto esta tela estava aberta: não passa por cima do que ele fez
   if(c.status==='paga'&&!falta(c)||c.status==='casa'||k==='dev'&&c.status!=='aberta'){f.classList.remove('on');fx=null;renderConta();toast(c.status==='paga'?'Já foi paga em outro celular':'Já foi fechada em outro celular',2500);return}
+  // fiado sem celular não dá para cobrar pelo WhatsApp: pede o número antes (dá para pular)
+  if(k==='dev'&&!semCel&&!zapDe((cliDe(c.nome)||{}).tel)){fx={dev:1};renderConta();return}
   if(k==='dev'){c.itens.forEach(i=>{if(i.sp&&i.preco>0)delete i.sp});c.status='devendo';c.devendoEm=agora;evento(c,{t:agora,k:'devendo'});toast(c.nome+' ficou devendo');sai();return}
   if(k==='casa'){if(c.status!=='aberta')return;if(pagoTot(c)){toast('Esta conta já tem pagamento: não pode ser da casa',2500);return}
 
@@ -759,6 +791,13 @@ function textoResumo(){
   const prods=Object.entries(g).sort((a,b)=>b[1].q-a[1].q);
   return {casa,casaC,pix,din,deb,cre,fiadoRec,vend,abertas:abertas(),novoDev,dvTot,prods,n:hojeC.length};
 }
+/* lembrete do backup do dia (vale para este aparelho): some quando o arquivo é enviado e volta se houver movimento depois dele */
+function avisoBackup(){let q=0;try{q=+localStorage.getItem(BKD)||0}catch(e){}
+  if(!doDia().length&&!pagsDoDia().length)return '';
+  const ult=Math.max(0,...contas.map(ativ),...mov.map(m=>+m.t||0),+(fechDe(dia)||{}).t||0);
+  if(q>=ult)return '<div class="aviso ok">✓ Backup de hoje enviado.</div>';
+  const hj=q&&dstr(new Date(q-VIRA))===dia;
+  return `<div class="aviso" style="background:#fff3cd;color:#7a5a00">${hj?'Teve movimento depois do backup das '+hora(q)+'.':'Falta o backup de hoje.'} Ao terminar, toque em "Enviar backup do dia".${hj?'':` Último deste aparelho: <b>${esc(ultimoBk()||'nunca')}</b>.`}</div>`}
 function abrirResumo(){
   dia=hoje();
   const r=textoResumo();
@@ -766,6 +805,7 @@ function abrirResumo(){
   let h='';
   if(r.abertas.length)h+=`<div class="aviso">⚠︎ Ainda tem ${r.abertas.length} conta(s) aberta(s): ${r.abertas.map(c=>esc(c.nome)+(c.dia!==dia?' ('+dbr(c.dia)+')':'')).join(', ')}. Feche ou marque "ficou devendo".</div>`;
   if(acobrar().length)h+=`<div class="aviso">⚠︎ Falta cobrar (item entrou depois do pagamento): ${acobrar().map(c=>esc(c.nome)+' '+brl(falta(c))).join(', ')}.</div>`;
+  h+=`<div id="rBkAv">${avisoBackup()}</div>`;
   h+=`<h3>Caixa</h3>${l('Pix',brl(r.pix))}${l('Dinheiro',brl(r.din))}${l('Débito',brl(r.deb))}${l('Crédito',brl(r.cre))}${l('Total recebido',brl(r.pix+r.din+r.deb+r.cre),'big')}`;
   if(r.fiadoRec)h+=`<div style="font-size:14px;color:#666">inclui ${brl(r.fiadoRec)} de contas de outros dias pagas hoje</div>`;
   h+=gavetaHtml(dia);
@@ -794,7 +834,7 @@ function renderProdutos(){
   h+=gs.map(g=>`<div class="gcat">
     <div class="gh">${g.id?`<input class="ge" data-ce="${g.id}" value="${esc(g.e)}" aria-label="Emoji da categoria"><input class="gn" data-cn="${g.id}" value="${esc(g.nome)}" aria-label="Nome da categoria"><button class="gx" data-cx="${g.id}">Apagar</button>`:`<b style="flex:1;padding:6px 2px">📦 Sem categoria</b>`}</div>
     ${g.itens.map(p=>`<div class="gp"><button class="gf" data-fo="${p.id}" aria-label="Foto de ${esc(p.nome)}">${p.foto?imgFoto(p):`<span>${esc(emoDe(p))}</span><small>📷</small>`}</button><input data-pid="${p.id}" data-k="nome" value="${esc(p.nome)}" aria-label="Nome"><input data-pid="${p.id}" data-k="preco" inputmode="decimal" value="${p.preco.toFixed(2).replace('.',',')}" aria-label="Preço"><button class="b2" data-x="${p.id}" aria-label="Apagar produto">✕</button>
-      <label class="gm">mover para <select data-mv="${p.id}">${opts(p.cat)}</select></label>${p.foto?`<div class="gm"><button class="gsf" data-sf="${p.id}">remover foto</button>${fotoPadrao(p.nome)&&p.foto!==fotoPadrao(p.nome)?`<button class="gsf" data-fp="${p.id}">voltar à foto do app</button>`:''}</div>`:''}</div>`).join('')||'<p class="nota" style="margin:6px 2px">Nenhum produto nesta categoria.</p>'}
+      <label class="gm">mover para <select data-mv="${p.id}">${opts(p.cat)}</select></label>${p.foto?`<div class="gm"><button class="gsf" data-sf="${p.id}">remover foto</button>${fotoPadrao(p.nome)&&p.foto!==fotoPadrao(p.nome)?`<button class="gsf" data-fp="${p.id}">voltar à foto do app</button>`:''}</div>`:''}${p.combo?`<div class="gm"><span>combo: ${esc(comboTxt(p.combo))}</span><button class="gsf" data-cbe="${p.id}">mudar itens</button></div>`:''}</div>`).join('')||'<p class="nota" style="margin:6px 2px">Nenhum produto nesta categoria.</p>'}
     ${g.id?`<button class="gadd" data-ap="${g.id}">+ produto em ${esc(g.nome)}</button>`:''}</div>`).join('');
   $('#dBody').innerHTML=h;
   const B=$('#dBody');
@@ -818,6 +858,11 @@ function renderProdutos(){
     if(!b.dataset.ok){b.dataset.ok=1;b.textContent='remover mesmo?';b.classList.add('conf');return}
     p.foto='';salvar();toast('Foto removida');renderDono()});
   B.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{const p=produtos.find(x=>x.id===b.dataset.fp);if(!p)return;p.foto=fotoPadrao(p.nome);salvar();toast('Foto do app de volta');renderDono()});
+  B.querySelectorAll('[data-cbe]').forEach(b=>b.onclick=()=>{const p=produtos.find(x=>x.id===b.dataset.cbe);if(!p||!p.combo)return;const g=b.closest('.gm');
+    g.outerHTML=`<div class="cx" style="grid-column:1/-1;margin:0" data-cbx="${p.id}"><b>O que vem no combo</b><div class="cbls" style="margin-top:8px"></div><button type="button" class="gadd cbm">+ outro produto</button><button class="btn b3 cbok" style="width:100%;margin-top:8px">Salvar combo</button><p class="nota">Vale para as próximas vendas. As de antes não mudam.</p></div>`;
+    const cx=B.querySelector(`[data-cbx="${p.id}"]`);ligaCombo(cx,p.combo); // pode haver outro combo aberto: cada um mexe só no seu
+    cx.querySelector('.cbok').onclick=()=>{const l=leCombo(cx), x=produtos.find(y=>y.id===p.id);if(!l)return;if(!x){toast('Este produto foi apagado em outro aparelho',2500);renderDono();return}
+      x.combo=l;salvar();toast('Combo salvo: '+x.nome);if(B.querySelectorAll('[data-cbx]').length>1)cx.outerHTML=`<div class="gm"><span>combo: ${esc(comboTxt(l))} ✓ salvo</span></div>`;else renderDono()}});
   if(focoDono){const f=B.querySelector(focoDono);focoDono=null;if(f){f.scrollIntoView({block:'center'});f.focus();f.select()}}
   $('#dBody').insertAdjacentHTML('beforeend',`<h3 style="margin:22px 0 6px;font-size:14px;color:#888;text-transform:uppercase">Segurança dos dados</h3>
    <p style="color:#666;font-size:14px;margin:0 0 8px">Último backup: <b>${esc(ultimoBk()||'nunca')}</b>. Se o aparelho quebrar, abra o app em outro: o que já subiu aparece sozinho. O backup é a reserva: guarde o arquivo no WhatsApp ou no Drive. Restaurar só traz o que falta, não apaga nada. App versão ${VERSAO}.</p>
@@ -834,14 +879,15 @@ function renderProdutos(){
 
 /* ----- backup: arquivo de texto (JSON dentro) com tudo o que está no aparelho; conta arquivada vai só nos totais do dia -----
  É .txt porque o Chrome não deixa compartilhar .json: o arquivo ficaria só no próprio tablet. */
-const VERSAO=33; // igual ao CACHE do sw.js (o conferir.js confere). Aparece no Fechar dia e na Área do dono: correção de dois aparelhos só vale com todos na mesma versão.
-const BKK='bar_ultimo_backup';
+const VERSAO=34; // igual ao CACHE do sw.js (o conferir.js confere). Aparece no Fechar dia e na Área do dono: correção de dois aparelhos só vale com todos na mesma versão.
+const BKK='bar_ultimo_backup', BKD='bar_backup_dia'; // BKD: hora do último backup que saiu do aparelho
 const ultimoBk=()=>{try{return localStorage.getItem(BKK)}catch(e){return null}};
 async function enviarBackup(){
+  const feito=Date.now(); // o que entrar depois daqui não está no arquivo
   const nome='bar-backup-'+hoje()+'.txt';
   const txt=JSON.stringify({app:'controle-bar',versao:5,gerado:new Date().toISOString(),...estado()});
   const arq=new File([txt],nome,{type:'text/plain'});
-  const marca=obs=>{try{localStorage.setItem(BKK,new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+(obs||''))}catch(e){}if($('#dono').classList.contains('on'))renderDono()};
+  const marca=obs=>{try{localStorage.setItem(BKK,new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+(obs||''))}catch(e){}if(!obs)try{localStorage.setItem(BKD,feito)}catch(e){}if($('#dono').classList.contains('on'))renderDono();if($('#rBkAv'))$('#rBkAv').innerHTML=avisoBackup()};
   try{
     if(navigator.canShare&&navigator.canShare({files:[arq]})){await navigator.share({files:[arq],title:nome});marca();toast('Backup enviado');return}
   }catch(e){if(e&&e.name==='AbortError')return}
@@ -871,7 +917,7 @@ function planoBackup(b){
   const porId=new Map(produtos.map(p=>[p.id,p])), porNome=new Map(produtos.map(p=>[normal(p.nome),p])), troca={}, nP=[], precos=[];
   b.produtos.forEach(p=>{const r=porId.get(p.id)||porNome.get(normal(p.nome));if(!r){nP.push(p);return}
     if(r.id!==p.id)troca[p.id]=r.id;if(!(r.preco>0)&&p.preco>0)precos.push([r,p.preco])});
-  b.contas.forEach(c=>c.itens.forEach(i=>{if(troca[i.p])i.p=troca[i.p]}));b.mov.forEach(m=>{if(troca[m.p])m.p=troca[m.p]});
+  b.contas.forEach(c=>c.itens.forEach(i=>{if(troca[i.p])i.p=troca[i.p];if(i.cb)i.cb=trocaCb(i.cb,troca)}));nP.forEach(p=>{if(p.combo)p.combo=trocaCb(p.combo,troca)});b.mov.forEach(m=>{if(troca[m.p])m.p=troca[m.p]});
   const aqui=new Map(contas.map(c=>[c.id,c])), ax=new Set(arq.ids);
   const nC=b.contas.filter(c=>!aqui.has(c.id)&&!ax.has(c.id)), mais=b.contas.filter(c=>aqui.has(c.id)&&ativ(c)>ativ(aqui.get(c.id))); // mais: o backup tem movimento que não chegou aqui
   const levaArq=!ax.size&&b.arq.ids.length&&!b.arq.ids.some(id=>aqui.has(id));
@@ -947,8 +993,8 @@ $('#bDono').onclick=async()=>{if(!await pedirPin())return;$('#dono').classList.a
  Sem contagem, vale do dia do bar da primeira compra em diante: o que foi vendido em dias anteriores não era desse estoque.
  Produto sem nenhuma compra/contagem fica "não controlado" (mostra —). */
 let donoAba='painel', ultimaDif=null;
-function vendidos(pid,desde){let n=(arq.vend[pid]||[]).filter(t=>t>desde).length;contas.forEach(c=>c.itens.forEach(i=>{if(i.p===pid&&i.t>desde)n++}));return n}
-function estoqueDe(pid){
+function vendidos(pid,desde){let n=(arq.vend[pid]||[]).filter(t=>t>desde).length;contas.forEach(c=>c.itens.forEach(i=>{if(i.t>desde)n+=gasta(i,pid)}));return n}
+function estoqueDe(pid){ // combo não tem estoque próprio (nunca tem compra nem contagem)
   const ms=mov.filter(m=>m.p===pid);if(!ms.length)return null;
   const cont=ms.filter(m=>m.tipo==='contagem').sort((a,b)=>b.t-a.t)[0];
   const desde=cont?cont.t:0, base=cont?cont.q:0;
@@ -959,7 +1005,7 @@ function estoqueDe(pid){
 /* aviso de estoque baixo: produto com mínimo (p.min) e estoque controlado que chegou nele */
 function acabando(){return produtos.filter(p=>p.min>0).map(p=>({p,tem:estoqueDe(p.id)})).filter(l=>l.tem!==null&&l.tem<=l.p.min)}
 const diasMov=()=>[...new Set(contas.filter(c=>c.itens.length).map(c=>c.dia))].sort().slice(-4);
-function mediaDia(pid,ds){if(!ds.length)return 0;let n=0;contas.forEach(c=>{if(ds.includes(c.dia))c.itens.forEach(i=>{if(i.p===pid)n++})});return n/ds.length}
+function mediaDia(pid,ds){if(!ds.length)return 0;let n=0;contas.forEach(c=>{if(ds.includes(c.dia))c.itens.forEach(i=>{n+=gasta(i,pid)})});return n/ds.length}
 const fmtQ=v=>(Math.round(v*10)/10).toString().replace('.',',');
 function linhaEst(p,ds){
   const tem=estoqueDe(p.id), m=mediaDia(p.id,ds);
@@ -969,7 +1015,7 @@ function linhaEst(p,ds){
 }
 function renderEstoque(){
   const ds=diasMov();
-  const linhas=produtos.map(p=>linhaEst(p,ds));
+  const linhas=produtos.filter(p=>!p.combo).map(p=>linhaEst(p,ds));
   const ctl=linhas.filter(l=>l.tem!==null).sort((a,b)=>(a.dura??1e9)-(b.dura??1e9));
   const nao=linhas.filter(l=>l.tem===null);
   const lista=ctl.filter(l=>l.comprar>0);
@@ -1018,7 +1064,7 @@ function formCompra(){
 function largaContagem(){const n=[...document.querySelectorAll('#eForm [data-cp]')].filter(i=>i.value.trim()).length;return !n||confirm('A contagem de '+n+' produto(s) ainda não foi salva.\nSair e perder o que foi escrito?')}
 function formContagem(){
   $('#eForm').innerHTML=`<div class="cx"><b>Contagem</b><p class="nota" style="margin-top:2px">Conte o que tem de verdade (geladeira + depósito) e escreva só nos produtos que contou. Deixe em branco o que não contou.</p>
-   <div class="cont">${porCat().filter(g=>g.itens.length).map(g=>`<h4 style="margin:14px 0 0;font-size:14px;color:#1f5c3a">${esc(g.e+' '+g.nome)}</h4>`+g.itens.map(p=>{const t=estoqueDe(p.id);return `<label>${esc(p.nome)}${t!==null?` <span style="color:#aaa">(app diz ${t})</span>`:''}<input data-cp="${p.id}" inputmode="numeric" enterkeyhint="next"></label>`}).join('')).join('')}</div>
+   <div class="cont">${porCat().map(g=>({...g,itens:g.itens.filter(p=>!p.combo)})).filter(g=>g.itens.length).map(g=>`<h4 style="margin:14px 0 0;font-size:14px;color:#1f5c3a">${esc(g.e+' '+g.nome)}</h4>`+g.itens.map(p=>{const t=estoqueDe(p.id);return `<label>${esc(p.nome)}${t!==null?` <span style="color:#aaa">(app diz ${t})</span>`:''}<input data-cp="${p.id}" inputmode="numeric" enterkeyhint="next"></label>`}).join('')).join('')}</div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn b1" id="kX">Cancelar</button><button class="btn b3" id="kOk">Salvar contagem</button></div></div>`;
   $('#kX').onclick=()=>{if(largaContagem())$('#eForm').innerHTML=''};
   {const l=[...$('#eForm').querySelectorAll('[data-cp]')];l.forEach((i,k)=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();l[k+1]?l[k+1].focus():i.blur()}})}
@@ -1096,10 +1142,13 @@ function formNovo(){
    <label>Preço</label><input id="nPreco" inputmode="decimal" placeholder="R$ (pode deixar para depois)">
    <label>Categoria</label><select id="nCat"><option value="">— escolha —</option>${cats.map(c=>`<option value="${esc(c.id)}">${esc(c.e+' '+c.nome)}</option>`).join('')}<option value="+">+ nova categoria</option></select>
    <div id="nCx" style="display:none"><label>Nome da nova categoria</label><input id="nCatN" autocapitalize="words"></div>
+   <label class="cbx"><input type="checkbox" id="nCombo"> É um combo (vários produtos por um preço só)</label>
+   <div id="nCb" style="display:none"><p class="nota" style="margin-top:0">O que vem no combo. Cada venda baixa o estoque destes produtos.</p><div class="cbls"></div><button type="button" class="gadd cbm">+ outro produto</button></div>
    <label>Foto (opcional)</label><input id="nFoto" type="file" accept="image/*">
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn b1" id="nX">Cancelar</button><button class="btn b3" id="nOk">Salvar</button></div></div>`;
   $('#nCat').onchange=()=>$('#nCx').style.display=$('#nCat').value==='+'?'':'none';
   $('#nX').onclick=()=>$('#pForm').innerHTML='';
+  ligaCombo($('#nCb'),[]);$('#nCombo').onchange=()=>$('#nCb').style.display=$('#nCombo').checked?'':'none';
   $('#nOk').onclick=async()=>{
     const nome=cap($('#nNome').value.trim()), tp=$('#nPreco').value.trim(), v=tp?lerPreco(tp):0, cn=cap($('#nCatN').value.trim());let cat=$('#nCat').value;
     if(!nome){toast('Escreva o nome',2000);return}
@@ -1107,14 +1156,15 @@ function formNovo(){
     if(isNaN(v)){toast('Preço inválido',2000);return}
     if(!cat){toast('Escolha a categoria',2000);return}
     if(cat==='+'&&!cn){toast('Escreva o nome da categoria',2000);return}
+    const combo=$('#nCombo').checked?leCombo($('#nCb')):undefined;if(combo===null)return;
     const b=$('#nOk');if(b.disabled)return;b.disabled=true;
     let foto='';const f=$('#nFoto').files[0];if(f)try{foto=await reduzFoto(f)}catch(e){toast('Não deu para abrir a foto',2500);b.disabled=false;return}
     if(cat==='+'){const j=cats.find(c=>normal(c.nome)===normal(cn));if(j)cat=j.id;else{cat=uid();cats.push({id:cat,e:'📦',nome:cn})}}
-    produtos.push({id:uid(),e:'',nome,preco:v,cat,foto});salvar();$('#pForm').innerHTML='';renderPrecos();toast(v?nome+' cadastrado':nome+' salvo, falta o preço',2000)};
+    produtos.push({id:uid(),e:'',nome,preco:v,cat,foto,...(combo?{combo}:{})});salvar();$('#pForm').innerHTML='';renderPrecos();toast(v?nome+' cadastrado':nome+' salvo, falta o preço',2000)};
   $('#nNome').focus();
 }
 function linkPrecos(){
-  const d={v:2,p:produtos.filter(p=>p.preco>0).map(p=>[p.id,p.preco,p.est?1:0,p.nome,p.cat||'']),c:cats.filter(c=>!CATS2.some(x=>x[0]===c.id)).map(c=>[c.id,c.e,c.nome])};
+  const d={v:2,p:produtos.filter(p=>p.preco>0).map(p=>[p.id,p.preco,p.est?1:0,p.nome,p.cat||'',...(p.combo?[p.combo.map(([id,q])=>{const x=produtos.find(y=>y.id===id);return x&&[id,q,x.nome,x.cat||'']}).filter(Boolean)]:[])]),c:cats.filter(c=>!CATS2.some(x=>x[0]===c.id)).map(c=>[c.id,c.e,c.nome])};
   return location.href.split('#')[0]+'#precos='+btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 $('#pEnviar').onclick=async()=>{
@@ -1137,6 +1187,9 @@ function receberPrecos(){
   (Array.isArray(d.c)?d.c:[]).forEach(c=>{if(Array.isArray(c)&&id(c[0])&&tx(c[2])&&!cats.some(k=>k.id===c[0]))cats.push({id:c[0],e:String(c[1]||'📦').slice(0,8),nome:c[2].trim()})});
   muda.forEach(x=>{const p=acha(x);p.preco=x[1];if(x[2])p.est=true;else delete p.est});
   novos.forEach(x=>{const p={id:x[0],e:'',nome:x[3].trim(),preco:x[1],cat:cats.some(c=>c.id===x[4])?x[4]:'',foto:''};if(x[2])p.est=true;produtos.push(p)});
+  /* itens do combo novo: acha pelo código ou pelo nome; o que não existe aqui entra sem preço */
+  novos.forEach(x=>{const l=(Array.isArray(x[5])?x[5]:[]).filter(y=>Array.isArray(y)&&id(y[0])&&tx(y[2])).map(y=>{let r=produtos.find(p=>p.id===y[0])||produtos.find(p=>normal(p.nome)===normal(y[2]));
+    if(!r){r={id:y[0],e:'',nome:y[2].trim(),preco:0,cat:cats.some(c=>c.id===y[3])?y[3]:'',foto:''};produtos.push(r)}return [r.id,y[1]]}), cb=limpaCombo(l), p=produtos.find(p=>p.id===x[0]);if(p&&cb.length)p.combo=cb});
   salvar();render();botaoPrecos();if(aberta)renderConta();if($('#precos').classList.contains('on'))renderPrecos();toast('Preços atualizados',3000);
 }
 const gravaPendentes=()=>document.querySelectorAll('#pBody [data-pp]').forEach(i=>i._grava&&i._grava());
@@ -1210,7 +1263,7 @@ function arquiva(forca){
     const ult=Math.max(0,...contas.filter(c=>c.dia===d).map(ativ),...pagsDia(d).map(x=>+x.t||0));
     /* total de versão sem cartão (sem deb): recalcula */const n={dia:d,t:Date.now(),tot:f&&f.tot&&f.tot.deb!==undefined&&f.t>ult?f.tot:diaTot(d),arq:1};if(f&&f.cx)n.cx=f.cx;if(f)Object.assign(f,n);else fech.push(n)});
   const ids=new Set(A.map(c=>c.id));
-  A.forEach(c=>{c.itens.forEach(i=>{if(i.p)(arq.vend[i.p]=arq.vend[i.p]||[]).push(+i.t||0)});chaves(c).forEach(k=>{delete sync.base[k];if(sync.tent)delete sync.tent[k]})});
+  A.forEach(c=>{c.itens.forEach(i=>(i.cb||(i.p?[[i.p,1]]:[])).forEach(([p,q])=>{const l=arq.vend[p]=arq.vend[p]||[];for(let k=0;k<q;k++)l.push(+i.t||0)}));chaves(c).forEach(k=>{delete sync.base[k];if(sync.tent)delete sync.tent[k]})});
   arq.ids=arq.ids.concat([...ids]);contas=contas.filter(c=>!ids.has(c.id));
   Object.keys(arq.vend).forEach(p=>{const ms=mov.filter(x=>x.p===p);if(!ms.length){delete arq.vend[p];return} // produto sem estoque controlado não precisa
     const ct=Math.max(0,...ms.filter(x=>x.tipo==='contagem').map(x=>x.t));arq.vend[p]=arq.vend[p].filter(t=>t>ct);if(!arq.vend[p].length)delete arq.vend[p]});
@@ -1295,8 +1348,8 @@ function renderRel(){
   const hs=Object.keys(hr).map(Number).sort((a,b)=>((a+18)%24)-((b+18)%24)), mh=Math.max(...Object.values(hr),1);
   if(hs.length)h+=`<h3>Horários mais fortes</h3>${hs.map(x=>`<div class="bl"><span>${String(x).padStart(2,'0')}h</span>${barra(hr[x],mh)}<b style="text-align:right">${brl(hr[x])}</b></div>`).join('')}${A.ts.some(([d])=>(fechDe(d)||{}).arq)?'<p class="nota">Dias arquivados não entram nos horários.</p>':''}`;
   h+=`<h3>Mais vendidos</h3>${A.prods.slice(0,10).map(p=>lnh(p[1]+'× '+esc(p[0]),brl(p[2]))).join('')||'<div class="nota">nada vendido</div>'}`;
-  const cus=n=>{const p=produtos.find(x=>x.nome===n);return p&&p.custo>0?p.custo:null}, cc=A.prods.filter(p=>cus(p[0])!==null);
-  if(cc.length){const vv=sm(cc.map(p=>p[2])),cu=sm(cc.map(p=>p[1]*cus(p[0])));
+  const cus=p=>custoVend(p[0],p[1],P.a,P.b), cc=A.prods.filter(p=>cus(p)!==null);
+  if(cc.length){const vv=sm(cc.map(p=>p[2])),cu=sm(cc.map(cus));
     h+=`<h3>Lucro (estimado)</h3>${lnh('Vendido desses produtos',brl(vv))}${lnh('Custo',brl(cu))}${lnh('Lucro',brl(vv-cu),'big')}<p class="nota">Só dos ${cc.length} produto(s) com custo. ${A.prods.length-cc.length?'Faltam '+(A.prods.length-cc.length)+'. ':''}O custo vem do valor pago em "Estoque → Chegou mercadoria".</p>`}
   else h+=`<h3>Lucro</h3><p class="nota">Lance o valor pago em "Estoque → Chegou mercadoria" e o app calcula o custo e o lucro de cada produto.</p>`;
   $('#dBody').innerHTML=h+'</div>';
@@ -1481,7 +1534,7 @@ function limpaFech(v){const o={...v}, num=(x,fora)=>{const r={};Object.keys(x).f
   if(o.cx&&typeof o.cx==='object'){o.cx=num(o.cx,['mot']);if(o.cx.mot!==undefined)o.cx.mot=String(o.cx.mot)}else delete o.cx;return o}
 function aplicaDoc(k,v,d){
   const [t,a,b]=k.split(':');if(!ID.test(a||''))return;
-  if(t==='p'){if(d)produtos=produtos.filter(x=>x.id!==a);else{const p=poe(produtos,a,v);p.preco=+p.preco||0;p.nome=String(p.nome||'');if(p.foto&&!/^(fotos\/[a-z0-9-]+\.jpg|data:image\/jpeg;base64,[A-Za-z0-9+\/=]+)$/.test(p.foto))p.foto='';if(!ID.test(p.cat||''))p.cat=''}}
+  if(t==='p'){if(d)produtos=produtos.filter(x=>x.id!==a);else{const p=poe(produtos,a,v);p.preco=+p.preco||0;p.nome=String(p.nome||'');if(p.foto&&!/^(fotos\/[a-z0-9-]+\.jpg|data:image\/jpeg;base64,[A-Za-z0-9+\/=]+)$/.test(p.foto))p.foto='';if(!ID.test(p.cat||''))p.cat='';if(p.combo!==undefined){p.combo=limpaCombo(p.combo);if(!p.combo.length)delete p.combo}}}
   else if(t==='k'){if(d)cats=cats.filter(x=>x.id!==a);else{const c=poe(cats,a,v);c.nome=String(c.nome||'')}}
   else if(t==='m'){if(d)mov=mov.filter(x=>x.id!==a);else{const m=poe(mov,a,v);m.tipo=m.tipo==='contagem'?'contagem':'compra';if(!ID.test(m.p||''))m.p='';['q','t','custo','calc'].forEach(k=>{if(m[k]!=null)m[k]=+m[k]||0})}}
   else if(t==='c'){if(d){contas=contas.filter(x=>x.id!==a);return}
@@ -1497,7 +1550,7 @@ function aplicaDoc(k,v,d){
     const l=t==='i'?c.itens:c.hist, ix=l.findIndex(x=>x.u===b);
     if(d){if(ix>=0)l.splice(ix,1);return}
     if(t==='i'&&!ID.test(v.p||''))return;
-    const o={...v,u:b};if(t==='i')o.preco=+o.preco||0;if(ix>=0)l[ix]=o;else{l.push(o);l.sort((x,y)=>x.t-y.t)}
+    const o={...v,u:b};if(t==='i'){o.preco=+o.preco||0;if(o.cb!==undefined){o.cb=limpaCombo(o.cb);if(!o.cb.length)delete o.cb}}if(ix>=0)l[ix]=o;else{l.push(o);l.sort((x,y)=>x.t-y.t)}
     c.t=Math.max(c.t||0,+o.t||0)}
 }
 function acertaCats(){const v=new Set(cats.map(c=>c.id));produtos.forEach(p=>{if(!v.has(p.cat))p.cat=''});contas.forEach(c=>{if(!c.t)c.t=c.abertaEm||0});
@@ -1633,7 +1686,7 @@ async function ligar(k,auto){
           if(!(r.preco>0)&&p.preco>0)r.preco=p.preco; // preço já preenchido neste celular
           if(String(p.foto||'').startsWith('data:')&&!String(r.foto||'').startsWith('data:'))r.foto=p.foto}
         else if(!fora.has('p:'+p.id)&&!padrao.has(p.id)&&!EXEMPLOS[p.id])produtos.push(p)});
-      contas.forEach(c=>c.itens.forEach(x=>{if(troca[x.p]&&!sync.base['i:'+c.id+':'+x.u])x.p=troca[x.p]}));mov.forEach(x=>{if(troca[x.p])x.p=troca[x.p]});
+      contas.forEach(c=>c.itens.forEach(x=>{if(sync.base['i:'+c.id+':'+x.u])return;if(troca[x.p])x.p=troca[x.p];if(x.cb)x.cb=trocaCb(x.cb,troca)}));produtos.forEach(p=>{if(p.combo&&!rem.has(p.id))p.combo=trocaCb(p.combo,troca)});mov.forEach(x=>{if(troca[x.p])x.p=troca[x.p]});
       cats=cats.filter(c=>sync.base['k:'+c.id]||produtos.some(p=>p.cat===c.id));
       acertaCats();
     }
@@ -1665,7 +1718,7 @@ setTimeout(()=>{nuvem();lerLigacao();ligaSozinho();agendaSync(100)},300);setInte
  O dono só confere e confirma: nada entra no estoque sem o OK dele. */
 function acharProduto(nome){
   const n=normal(nome);let melhor=null,pts=0;
-  produtos.forEach(p=>{const pn=normal(p.nome);if(!pn)return;
+  produtos.forEach(p=>{const pn=normal(p.nome);if(!pn||p.combo)return;
     let s=0;if(n===pn)s=100;else if(n.includes(pn)||pn.includes(n))s=60;
     else{const a=new Set(n.split(' ')),b=pn.split(' ');s=b.filter(w=>w.length>2&&a.has(w)).length*20}
     if(s>pts){pts=s;melhor=p}});
