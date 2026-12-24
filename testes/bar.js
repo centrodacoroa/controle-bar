@@ -67,7 +67,7 @@ async function aparelho(nav, app, banco, opc = {}) {
   };
   a.fechar = async () => { await a.toque('#bFechar'); await a.passa(800); };
   a.paga = async forma => { await a.toque(`#fechar [data-f="${forma}"]`); await a.passa(800); };
-  /* fica devendo: sem celular na ficha o app pede o número antes (v33); aqui segue sem ele */
+  /* fica devendo: sem celular na ficha o app pede o número antes (v34); aqui segue sem ele */
   a.fiado = async () => { await a.toque('#fechar [data-f="dev"]'); await a.passa(800); if (await p.isVisible('#fTelNao')) { await a.toque('#fTelNao'); await a.passa(800); } };
   a.conta = nome => p.evaluate(n => { const c = contas.filter(c => c.nome === n).pop(); return c && { ...c, total: total(c), pago: pagoTot(c), falta: aPagar(c) }; }, nome);
   a.dia = d => p.evaluate(d => { const t = diaTot(d || hoje()); return { ...t, rec: recT(t) }; }, d);
