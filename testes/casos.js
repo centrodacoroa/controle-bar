@@ -1,5 +1,5 @@
 // Cada caso é uma situação real do balcão. "desde" = versão (sw.js) a partir da qual o comportamento existe.
-const A = require('assert/strict'), path = require('path'), { execFileSync } = require('child_process');
+const A = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 const casos = []; const caso = (grupo, nome, f, o = {}) => casos.push({ grupo, nome, f, ...o });
 const online = { banco: true };
 const P = { Original: 18, 'Coca-Cola': 10, Coxinha: 7.5 };
@@ -244,6 +244,19 @@ caso('links', 'link de preços muda preço, cria produto e pede confirmação', 
   const a = await novo({ hash: l.slice(l.indexOf('#')) }); await a.passa(400);
   A.deepEqual(await a.ve(() => ['Original', 'Caldo verde'].map(n => { const p = produtos.find(p => p.nome === n); return [p.preco, p.cat]; })), [[19.9, 'cerveja'], [15, 'porcao']]);
   A.match(a.avisos.join(), /Atualizar este celular/);
+});
+caso('links', 'cardápio do cliente sai do link de preços, sem levar ao app', async ({ novo }) => {
+  const a = await novo(); await a.precos(P); await a.abre('Cliente Teste'); await a.lanca('Original'); await a.toque('#bVolta'); await a.passa(500);
+  const link = await a.ve(() => { cats.push({ id: 'caldos', e: '🍲', nome: 'Caldos' }); produtos.push({ id: 'x1', e: '', nome: '<b>Caldo verde</b>', preco: 12, cat: 'caldos' }, { id: 'x2', e: '', nome: 'Estimado', preco: 9, est: true, cat: 'caldos' }); return linkPrecos(); });
+  const sai = fs.mkdtempSync(path.join(os.tmpdir(), 'cardapio-'));
+  try {
+    const diz = execFileSync(process.execPath, [path.join(__dirname, '../ferramentas/cardapio.js'), '-', '--sai', sai], { input: link, encoding: 'utf8' });
+    const h = fs.readFileSync(path.join(sai, 'index.html'), 'utf8');
+    for (const t of ['Original', 'R$ 18,00', 'R$ 7,50', 'Caldos', '&#60;b&#62;Caldo verde']) A.ok(h.includes(t), 'falta ' + t);
+    A.equal(h.match(/<li>/g).length, 4); A.match(diz, /Estimado \(preço a conferir\)/);
+    A.doesNotMatch(h, /Cliente Teste|Estimado|<b>Caldo|controle-bar|supabase|github|\{\{/i);
+    for (const [, f] of h.matchAll(/<img src="([^"]+)"/g)) A.ok(fs.existsSync(path.join(sai, f)), 'sem ' + f);
+  } finally { fs.rmSync(sai, { recursive: true, force: true }); }
 });
 caso('links', 'nota que não soma certo é recusada', async () => {
   A.throws(() => links('entrada', { total: 500, itens: [{ nome: 'Original', q: 24, custo: 240 }] }), /não bate/);

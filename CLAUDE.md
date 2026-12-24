@@ -17,6 +17,7 @@ App do balcão do bar: um `index.html` só (HTML, CSS e JS), sem build. Usado em
 - `node ferramentas/relatorio.js <backup> [de] [até]` tira os números de um backup.
 - `node ferramentas/previsao.js <backup> [--abre datas] [--movimento 1.3 ou data=1.3] [--fora datas] [--acabou json] [--fardos json]` prevê a venda por produto e o que comprar. `node testes/previsao.js` compara a previsão com a média simples em bares inventados: rode ao mexer na conta.
 - `node ferramentas/links.js entrada|precos <arquivo.json>` gera o link que lança mercadoria ou preços no app.
+- `node ferramentas/cardapio.js <link.txt> --sai <pasta>` monta o cardápio que o cliente abre pelo QR code da mesa. O link vem do app: "Preços" → "Enviar preços". A página pronta é publicada fora deste site: o endereço do app nunca vai para cliente.
 
 ## Time de IAs (`.claude/agents/`)
 Quando pedirem "o time", ou uma delas pelo nome, use estas em vez de fazer sozinho.
